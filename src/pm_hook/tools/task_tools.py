@@ -53,3 +53,4 @@ def register_task_tools(registry) -> None:
             execute=execute_create_task,
         )
     )
+    # print(f"Registering task tools with registry: {registry.get('create_task')}")  # Debugging line

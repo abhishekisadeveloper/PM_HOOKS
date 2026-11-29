@@ -16,7 +16,7 @@ def process_chat_message(
     # 2. Retrieve the tool from registry
     tool = tool_registry.get(tool_name)
     
-    print(f"Tool registry: {tool_registry.get(tool_name)}")  # Debugging line
+    # print(f"Tool registry: {tool_registry.get(tool_name)}")  # Debugging line
     
     # 3. Prepare tool arguments
     arguments = {
