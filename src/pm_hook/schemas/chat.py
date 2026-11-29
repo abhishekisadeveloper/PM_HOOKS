@@ -1,4 +1,6 @@
 from pydantic import BaseModel, Field
+from typing import Any
+
 
 # This is for client req. format verification.
 class ChatMessageRequest(BaseModel):
@@ -7,10 +9,13 @@ class ChatMessageRequest(BaseModel):
         max_length=2000,
         description="The user's chat message"
     )
+    project_id: int = Field(
+    gt=0,
+    description="The project where the task will be created"
+    )
 
 # This is for server res. format verification.
 class ChatMessageResponse(BaseModel):
     success: bool
-    message: str
-    status: str
-    
+    tool_name: str
+    tool_result: dict[str, Any]    
