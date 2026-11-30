@@ -11,7 +11,7 @@ def process_chat_message(
 ) -> ChatMessageResponse:
 
     # 1. Manually select the tool
-    tool_name = "create_task"
+    tool_name = "delete_task"
 
     # 2. Retrieve the tool from registry
     tool = tool_registry.get(tool_name)
@@ -21,7 +21,7 @@ def process_chat_message(
     # 3. Prepare tool arguments
     arguments = {
         "project_id": project_id,
-        "title": message
+        "task_id": 5,  # Example task ID for deletion
     }
 
     # print(f"Tool arguments: {arguments}")  # Debugging line
