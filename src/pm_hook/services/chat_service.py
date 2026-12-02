@@ -2,7 +2,10 @@ from sqlalchemy.orm import Session
 
 from pm_hook.schemas.chat import ChatMessageResponse
 from pm_hook.tools.setup import tool_registry
+from pm_hook.clients.groq_client import GroqClient
 
+
+groq_client = GroqClient()
 
 def process_chat_message(
     message: str,
@@ -10,31 +13,11 @@ def process_chat_message(
     db: Session
 ) -> ChatMessageResponse:
 
-    # 1. Manually select the tool
-    tool_name = "delete_task"
+    response = groq_client.generate_response(message)
 
-    # 2. Retrieve the tool from registry
-    tool = tool_registry.get(tool_name)
-    
-    # print(f"Tool registry: {tool_registry.get(tool_name)}")  # Debugging line
-    
-    # 3. Prepare tool arguments
-    arguments = {
-        "project_id": project_id,
-        "task_id": 5,  # Example task ID for deletion
-    }
-
-    # print(f"Tool arguments: {arguments}")  # Debugging line
-
-    # 4. Execute the tool
-    result = tool.execute(
-        arguments=arguments,
-        db=db
-    )
-
-    # 5. Return structured response
     return ChatMessageResponse(
         success=True,
-        tool_name=tool_name,
-        tool_result=result
+        response=response,
+        tool_name="Groq",
+        tool_result={"response": response}
     )

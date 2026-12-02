@@ -17,5 +17,6 @@ class ChatMessageRequest(BaseModel):
 # This is for server res. format verification.
 class ChatMessageResponse(BaseModel):
     success: bool
+    response: str | None = None
     tool_name: str
     tool_result: dict[str, Any]    
