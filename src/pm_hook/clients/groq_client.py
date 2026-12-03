@@ -53,7 +53,7 @@ class GroqClient:
         except groq.APIConnectionError as exc:
             raise LLMConnectionError() from exc
 
-        except groq.APIStatusError as exc:
+        except groq.APIStatusError as exc: # This is called exception chaining. from exc
 
             status_code = exc.status_code
 
