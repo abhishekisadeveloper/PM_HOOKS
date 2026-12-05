@@ -12,10 +12,7 @@ from pydantic import BaseModel
 
 
 class CreateTaskToolArgs(CreateTaskRequest):
-    project_id: int = Field(
-        gt=0,
-        description="ID of the project that will contain the task",
-    )
+    pass
     
 class DeleteTaskToolArgs(BaseModel):
     project_id: int = Field(
@@ -30,14 +27,13 @@ class DeleteTaskToolArgs(BaseModel):
 
 def execute_create_task(
     arguments: dict[str, Any],
+    project_id: int,
     db: Session,
 ) -> dict[str, Any]:
     validated = CreateTaskToolArgs.model_validate(arguments)
 
-    project_id = validated.project_id
-
     task_data = CreateTaskRequest.model_validate(
-        validated.model_dump(exclude={"project_id"})
+        validated.model_dump()
     )
 
     task = create_task(
@@ -74,8 +70,10 @@ def register_task_tools(registry) -> None:
         ToolDefinition(
             name="create_task",
             description=(
-                "Create a task in an existing project. "
-                "Requires project_id and title. "
+                "Create a task in the currently selected project. "
+                "The project_id is provided automatically by the backend. "
+                "Do not ask the user for a project_id. "
+                "Requires a title. "
                 "Can optionally include description, status, and due_date."
             ),
             arguments_schema=CreateTaskToolArgs.model_json_schema(),

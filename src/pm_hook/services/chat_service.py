@@ -58,6 +58,7 @@ def process_chat_message(
             # Execute the tool
             tool_result = tool.execute(
                 arguments=arguments,
+                project_id=project_id,
                 db=db,
             )
 
