@@ -1,5 +1,6 @@
 import groq # To create a error handling for Groq API interactions
 from groq import Groq # To create a client instance for interacting with the Groq API
+from typing import Any
 
 from pm_hook.config.settings import settings
 from pm_hook.exceptions.llm_exceptions import (
@@ -24,26 +25,42 @@ class GroqClient:
             timeout=30.0,
         )
 
-    def generate_response(self, message: str) -> str:
-        # From here will try to generate a response from the Groq API, and handle any exceptions that may arise during the process by raising appropriate custom exceptions defined in llm_exceptions.py
+    def generate_response(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ):
+
         try:
+            request_params = {
+                "model": "openai/gpt-oss-20b",
+                "messages": messages,
+                "temperature": 0.2,
+            }
+
+            if tools:
+                request_params["tools"] = tools
+                request_params["tool_choice"] = "auto"
+
             response = self._client.chat.completions.create(
-                model="openai/gpt-oss-20b",
-                messages=[
-                    {
-                        "role": "user",
-                        "content": message
-                    }
-                ],
-        )
+                **request_params
+            )
+
+            if not response.choices:
+                raise LLMResponseError(
+                    "Groq returned an empty response."
+                )
+
+            message = response.choices[0].message
+
+            # Content can be None when the model requests a tool call.
+            if message.content is None and not message.tool_calls:
+                raise LLMResponseError(
+                    "Groq returned neither content nor tool calls."
+                )
+
+            return message
         
-            content = response.choices[0].message.content
-
-            if content is None:
-                raise LLMResponseError()
-
-            return content
-
         except LLMResponseError:
             raise
 

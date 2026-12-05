@@ -18,5 +18,5 @@ class ChatMessageRequest(BaseModel):
 class ChatMessageResponse(BaseModel):
     success: bool
     response: str | None = None
-    tool_name: str
-    tool_result: dict[str, Any]    
+    tool_name: str | None = None
+    tool_result: dict[str, Any] | None = None

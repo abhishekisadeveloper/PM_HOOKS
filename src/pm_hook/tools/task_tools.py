@@ -21,7 +21,7 @@ class DeleteTaskToolArgs(BaseModel):
     project_id: int = Field(
         gt=0,
         description="ID of the project containing the task",
-    ),
+    )
     task_id: int = Field(
         gt=0,
         description="ID of the task to delete",
