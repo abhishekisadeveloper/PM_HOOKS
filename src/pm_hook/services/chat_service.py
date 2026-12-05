@@ -1,3 +1,5 @@
+import json
+
 from sqlalchemy.orm import Session
 
 from pm_hook.schemas.chat import ChatMessageResponse
@@ -7,9 +9,6 @@ from pm_hook.tools.tool_schema_converter import convert_tools_schema_to_groq_sch
 
 groq_client = GroqClient()
 
-groq_tools = convert_tools_schema_to_groq_schema(tool_registry)
-
-print(f"Groq tools schema: {groq_tools}")  # Debugging line
 
 def process_chat_message(
     message: str,
@@ -40,9 +39,32 @@ def process_chat_message(
     if response.tool_calls:
 
         tool_call = response.tool_calls[0]
-
         tool_name = tool_call.function.name
-        arguments = tool_call.function.arguments
+        
+        try:
+            # Parse JSON string into Python dictionary
+            arguments = json.loads(
+                tool_call.function.arguments
+            )
+
+            if not isinstance(arguments, dict):
+                raise ValueError(
+                    "Tool arguments must be a JSON object."
+                )
+
+            # Retrieve tool from registry
+            tool = tool_registry.get(tool_name)
+
+            # Execute the tool
+            tool_result = tool.execute(
+                arguments=arguments,
+                db=db,
+            )
+
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                "Groq returned invalid JSON arguments."
+            ) from exc
 
         return ChatMessageResponse(
             success=True,
@@ -50,8 +72,10 @@ def process_chat_message(
             tool_name=tool_name,
             tool_result={
                 "arguments": arguments,
+                "result": tool_result,
             },
         )
+
 
     # 5. Normal text response
     return ChatMessageResponse(
