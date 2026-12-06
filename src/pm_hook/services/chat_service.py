@@ -6,8 +6,11 @@ from pm_hook.schemas.chat import ChatMessageResponse
 from pm_hook.tools.setup import tool_registry
 from pm_hook.clients.groq_client import GroqClient
 from pm_hook.tools.tool_schema_converter import convert_tools_schema_to_groq_schema
+from pm_hook.services.scope_service import classify_request
+from pm_hook.schemas.scope import ScopeCategory
 
 groq_client = GroqClient()
+
 
 
 def process_chat_message(
@@ -15,6 +18,28 @@ def process_chat_message(
     project_id: int,
     db: Session
 ) -> ChatMessageResponse:
+    
+    
+    scope_result = classify_request(message)
+
+    if scope_result.category == ScopeCategory.OUT_OF_SCOPE:
+        return ChatMessageResponse(
+            success=True,
+            response=(
+                "I can only help with project management "
+                "and task-related requests."
+            ),
+        )
+
+    if scope_result.category == ScopeCategory.NEEDS_CLARIFICATION:
+        return ChatMessageResponse(
+            success=True,
+            response=(
+                "Could you clarify your request? "
+                "I can help with projects, tasks, and work planning."
+            ),
+        )
+
 
         # 1. Prepare conversation messages
     messages = [

@@ -29,6 +29,7 @@ class GroqClient:
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
+        response_format: dict[str, Any] | None = None,
     ):
 
         try:
@@ -41,6 +42,9 @@ class GroqClient:
             if tools:
                 request_params["tools"] = tools
                 request_params["tool_choice"] = "auto"
+                
+            if response_format:
+                request_params["response_format"] = response_format
 
             response = self._client.chat.completions.create(
                 **request_params
