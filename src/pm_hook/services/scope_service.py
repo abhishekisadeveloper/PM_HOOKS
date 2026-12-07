@@ -3,11 +3,8 @@ import json
 
 from pydantic import ValidationError
 
-from pm_hook.clients.groq_client import GroqClient
+from pm_hook.clients.setup import groq_client
 from pm_hook.schemas.scope import ScopeClassification
-
-
-groq_client = GroqClient()
 
 
 SCOPE_SYSTEM_PROMPT = """
