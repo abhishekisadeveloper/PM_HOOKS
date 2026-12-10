@@ -1,9 +1,12 @@
 import json
 import logging
 
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from pm_hook.exceptions.llm_exceptions import LLMError, LLMResponseError
 from pm_hook.schemas.chat import ChatMessageResponse
+from pm_hook.tools.registry import ToolNotFoundError
 from pm_hook.tools.setup import tool_registry
 from pm_hook.clients.setup import groq_client
 from pm_hook.tools.tool_schema_converter import convert_tools_schema_to_groq_schema
@@ -60,9 +63,7 @@ def process_chat_message(
         messages=messages,
         tools=groq_tools,
     )
-    
-    print(f"Groq first_message ID: {first_message}")  # Debugging line
-    
+        
     # 4. Check whether Groq requested a tool
     if first_message.tool_calls:
 
@@ -78,6 +79,9 @@ def process_chat_message(
             json.dumps(assistant_message, indent=2),
         )
 
+        # Parse the model's arguments and resolve the tool.
+        # Any failure here is caused by the model, not by the user or the
+        # database, so it becomes a controlled LLM error instead of a 500.
         try:
             # Parse JSON string into Python dictionary
             arguments = json.loads(
@@ -92,41 +96,78 @@ def process_chat_message(
             # Retrieve tool from registry
             tool = tool_registry.get(tool_name)
 
-            # Execute the tool
+        except json.JSONDecodeError as exc:
+            logger.warning("Groq returned invalid JSON arguments: %s", exc)
+            raise LLMResponseError(
+                "I couldn't complete that request. Please try rephrasing it."
+            ) from exc
+
+        except ToolNotFoundError as exc:
+            logger.warning("Groq requested unknown tool: %s", tool_name)
+            raise LLMResponseError(
+                "I couldn't complete that request. Please try rephrasing it."
+            ) from exc
+
+        except ValueError as exc:
+            logger.warning("Invalid tool arguments: %s", exc)
+            raise LLMResponseError(
+                "I couldn't complete that request. Please try rephrasing it."
+            ) from exc
+
+        # Execute the tool. Real business errors (AppError, e.g. project not
+        # found) must propagate with their own status codes. Only invalid
+        # model-supplied arguments are converted into an LLM error.
+        try:
             tool_result = tool.execute(
                 arguments=arguments,
                 project_id=project_id,
                 db=db,
             )
-            
-            # Send the real result back to Groq, linked to the tool call it answers.
-            tool_message = {
-                "role": "tool",
-                "tool_call_id": tool_call.id,          # must match the assistant message
-                "content": json.dumps(tool_result),    # raw result, not the frontend envelope
-            }
-            
-            followup_messages = messages + [assistant_message, tool_message]
-
-            logger.debug(
-                "Messages sent to Groq #2:\n%s",
-                json.dumps(followup_messages, indent=2),
-            )
-
-            final_message = groq_client.generate_response(
-                messages=followup_messages,            # no tools: cannot call another tool
-            )
-
-            logger.debug("Groq #2 response: %s", final_message)
-
-        except json.JSONDecodeError as exc:
-            raise ValueError(
-                "Groq returned invalid JSON arguments."
+        except ValidationError as exc:
+            logger.warning("Tool argument validation failed: %s", exc)
+            raise LLMResponseError(
+                "I couldn't complete that request. Please try rephrasing it."
             ) from exc
+
+        # The tool succeeded. From here on, a failed summary must NOT make
+        # the client think the operation failed: the DB write already
+        # happened, and tool_result is the proof of success.
+        tool_message = {
+            "role": "tool",
+            "tool_call_id": tool_call.id,          # must match the assistant message
+            "content": json.dumps(tool_result),    # raw result, not the frontend envelope
+        }
+
+        followup_messages = messages + [assistant_message, tool_message]
+
+        logger.debug(
+            "Messages sent to Groq #2:\n%s",
+            json.dumps(followup_messages, indent=2),
+        )
+
+        try:
+            final_message = groq_client.generate_response(
+                messages=followup_messages,
+                # no tools: the model cannot start another tool call
+            )
+        except LLMError:
+            logger.exception("Groq summary failed after tool success")
+            final_message = None
+
+        response_text = (
+            final_message.content
+            if final_message
+            else (
+                "Your request was completed successfully, "
+                "but I couldn't generate a summary right now."
+            )
+        )
+
+        logger.debug("Groq #2 response: %s", response_text)
 
         return ChatMessageResponse(
             success=True,
-            response=final_message.content,
+            response=response_text,
             tool_name=tool_name,
             tool_result={
                 "arguments": arguments,
