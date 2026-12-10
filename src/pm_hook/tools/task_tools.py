@@ -81,8 +81,10 @@ def register_task_tools(registry) -> None:
         ToolDefinition(
             name="delete_task",
             description=(
-                "Delete a task from an existing project. "
-                "Requires project_id and task_id."
+                "Delete a task from the currently selected project. "
+                "The project_id is provided automatically by the backend. "
+                "Do not ask the user for a project_id. "
+                "Requires task_id."
             ),
             arguments_schema=DeleteTaskToolArgs.model_json_schema(),
             execute=execute_delete_task,
