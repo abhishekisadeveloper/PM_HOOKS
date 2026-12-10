@@ -1,4 +1,5 @@
 import json
+import logging
 
 from sqlalchemy.orm import Session
 
@@ -8,6 +9,9 @@ from pm_hook.clients.setup import groq_client
 from pm_hook.tools.tool_schema_converter import convert_tools_schema_to_groq_schema
 from pm_hook.services.scope_service import classify_request
 from pm_hook.schemas.scope import ScopeCategory
+
+
+logger = logging.getLogger(__name__)
 
 
 def process_chat_message(
@@ -52,17 +56,28 @@ def process_chat_message(
     )
 
     # 3. Send message and tools to Groq
-    response = groq_client.generate_response(
+    first_message = groq_client.generate_response(
         messages=messages,
         tools=groq_tools,
     )
-
+    
+    print(f"Groq first_message ID: {first_message}")  # Debugging line
+    
     # 4. Check whether Groq requested a tool
-    if response.tool_calls:
+    if first_message.tool_calls:
 
-        tool_call = response.tool_calls[0]
+        tool_call = first_message.tool_calls[0]
         tool_name = tool_call.function.name
-        
+
+        # exclude_none=True drops empty fields like content=None.
+        assistant_message = first_message.model_dump(exclude_none=True)
+
+        # Log it so we can see the real message shape (id, name, arguments).
+        logger.debug(
+            "Assistant tool-call message:\n%s",
+            json.dumps(assistant_message, indent=2),
+        )
+
         try:
             # Parse JSON string into Python dictionary
             arguments = json.loads(
@@ -83,6 +98,26 @@ def process_chat_message(
                 project_id=project_id,
                 db=db,
             )
+            
+            # Send the real result back to Groq, linked to the tool call it answers.
+            tool_message = {
+                "role": "tool",
+                "tool_call_id": tool_call.id,          # must match the assistant message
+                "content": json.dumps(tool_result),    # raw result, not the frontend envelope
+            }
+            
+            followup_messages = messages + [assistant_message, tool_message]
+
+            logger.debug(
+                "Messages sent to Groq #2:\n%s",
+                json.dumps(followup_messages, indent=2),
+            )
+
+            final_message = groq_client.generate_response(
+                messages=followup_messages,            # no tools: cannot call another tool
+            )
+
+            logger.debug("Groq #2 response: %s", final_message)
 
         except json.JSONDecodeError as exc:
             raise ValueError(
@@ -91,7 +126,7 @@ def process_chat_message(
 
         return ChatMessageResponse(
             success=True,
-            response=None,
+            response=final_message.content,
             tool_name=tool_name,
             tool_result={
                 "arguments": arguments,
@@ -103,5 +138,5 @@ def process_chat_message(
     # 5. Normal text response
     return ChatMessageResponse(
         success=True,
-        response=response.content,
+        response=first_message.content,
     )
