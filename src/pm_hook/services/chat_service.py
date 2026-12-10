@@ -79,9 +79,6 @@ def process_chat_message(
             json.dumps(assistant_message, indent=2),
         )
 
-        # Parse the model's arguments and resolve the tool.
-        # Any failure here is caused by the model, not by the user or the
-        # database, so it becomes a controlled LLM error instead of a 500.
         try:
             # Parse JSON string into Python dictionary
             arguments = json.loads(
@@ -114,9 +111,6 @@ def process_chat_message(
                 "I couldn't complete that request. Please try rephrasing it."
             ) from exc
 
-        # Execute the tool. Real business errors (AppError, e.g. project not
-        # found) must propagate with their own status codes. Only invalid
-        # model-supplied arguments are converted into an LLM error.
         try:
             tool_result = tool.execute(
                 arguments=arguments,
@@ -129,9 +123,6 @@ def process_chat_message(
                 "I couldn't complete that request. Please try rephrasing it."
             ) from exc
 
-        # The tool succeeded. From here on, a failed summary must NOT make
-        # the client think the operation failed: the DB write already
-        # happened, and tool_result is the proof of success.
         tool_message = {
             "role": "tool",
             "tool_call_id": tool_call.id,          # must match the assistant message

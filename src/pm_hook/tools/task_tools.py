@@ -15,10 +15,6 @@ class CreateTaskToolArgs(CreateTaskRequest):
     pass
     
 class DeleteTaskToolArgs(BaseModel):
-    project_id: int = Field(
-        gt=0,
-        description="ID of the project containing the task",
-    )
     task_id: int = Field(
         gt=0,
         description="ID of the task to delete",
@@ -48,6 +44,7 @@ def execute_create_task(
 
 def execute_delete_task(
     arguments: dict[str, Any],
+    project_id: int,
     db: Session,
 ) -> dict[str, Any]:
 
@@ -55,7 +52,7 @@ def execute_delete_task(
 
     delete_task(
         db=db,        
-        project_id=validated.project_id,
+        project_id=project_id,
         task_id=validated.task_id,
     )
 
