@@ -127,3 +127,48 @@ def test_delete_tool_is_marked_sensitive():
 
     assert tool.requires_confirmation is True
     assert tool.validate_arguments is not None
+    assert tool.check_preconditions is not None
+
+
+# ---------------------------------------------------------------------------
+# check_delete_task_target (gate check before creating a pending action)
+# ---------------------------------------------------------------------------
+
+
+def test_check_delete_task_target_uses_scoped_lookup(monkeypatch):
+    fake_get_task = Mock()
+    monkeypatch.setattr(task_tools, "get_task_by_id", fake_get_task)
+    db = Mock()
+
+    task_tools.check_delete_task_target(
+        arguments={"task_id": 12},
+        project_id=7,
+        db=db,
+    )
+
+    fake_get_task.assert_called_once_with(db=db, project_id=7, task_id=12)
+
+
+def test_check_delete_task_target_propagates_missing_task(monkeypatch):
+    from pm_hook.core.exceptions import AppError
+
+    monkeypatch.setattr(
+        task_tools,
+        "get_task_by_id",
+        Mock(
+            side_effect=AppError(
+                message="Task not found",
+                code="TASK_NOT_FOUND",
+                status_code=404,
+            )
+        ),
+    )
+
+    with pytest.raises(AppError) as exc_info:
+        task_tools.check_delete_task_target(
+            arguments={"task_id": 999},
+            project_id=7,
+            db=Mock(),
+        )
+
+    assert exc_info.value.code == "TASK_NOT_FOUND"

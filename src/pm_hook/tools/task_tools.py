@@ -5,7 +5,7 @@ from pm_hook.schemas.task import (
     CreateTaskRequest,
     TaskResponse,
 )
-from pm_hook.services.task_service import create_task, delete_task
+from pm_hook.services.task_service import create_task, delete_task, get_task_by_id
 from pm_hook.tools.registry import ToolDefinition
 from pydantic import BaseModel
 
@@ -47,6 +47,22 @@ def validate_delete_task_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
     # Validate before storing a pending action so we never persist bad args.
     validated = DeleteTaskToolArgs.model_validate(arguments)
     return validated.model_dump()
+
+
+def check_delete_task_target(
+    arguments: dict[str, Any],
+    project_id: int,
+    db: Session,
+) -> None:
+    # Read-only gate check: do not create a pending action for a task that
+    # does not exist in the caller's project. Reuses the scoped lookup so a
+    # task from another project is reported as TASK_NOT_FOUND, not leaked.
+    validated = DeleteTaskToolArgs.model_validate(arguments)
+    get_task_by_id(
+        db=db,
+        project_id=project_id,
+        task_id=validated.task_id,
+    )
 
 
 def execute_delete_task(
@@ -98,5 +114,6 @@ def register_task_tools(registry) -> None:
             execute=execute_delete_task,
             requires_confirmation=True,
             validate_arguments=validate_delete_task_arguments,
+            check_preconditions=check_delete_task_target,
         )
     )

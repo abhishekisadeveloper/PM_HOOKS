@@ -12,6 +12,9 @@ class ToolDefinition:
     requires_confirmation: bool = False
     # Optional: validate/normalize args before creating a pending action.
     validate_arguments: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # Optional: read-only DB check (target exists, still in scope) before
+    # creating a pending action. Must not mutate or commit.
+    check_preconditions: Callable[..., None] | None = None
 
 
 class ToolNotFoundError(Exception):

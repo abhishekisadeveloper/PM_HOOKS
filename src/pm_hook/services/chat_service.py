@@ -129,6 +129,16 @@ def process_chat_message(
 
         # Sensitive actions pause here. No DB mutation, no tool execution.
         if tool.requires_confirmation:
+            # Read-only gate: refuse to create a confirmation for a target
+            # that is already gone (e.g. task deleted after an earlier
+            # confirm). The confirm path still re-checks at execution time.
+            if tool.check_preconditions is not None:
+                tool.check_preconditions(
+                    arguments=arguments,
+                    project_id=project_id,
+                    db=db,
+                )
+
             action = create_pending_action(
                 db,
                 project_id=project_id,   # trusted backend scope

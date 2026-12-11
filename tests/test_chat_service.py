@@ -61,12 +61,14 @@ def make_tool(
     *,
     requires_confirmation=False,
     validate_arguments=None,
+    check_preconditions=None,
     execute_return=None,
     execute_side_effect=None,
 ):
     tool = Mock()
     tool.requires_confirmation = requires_confirmation
     tool.validate_arguments = validate_arguments
+    tool.check_preconditions = check_preconditions
     if execute_side_effect is not None:
         tool.execute.side_effect = execute_side_effect
     else:
@@ -231,3 +233,67 @@ def test_sensitive_tool_returns_pending_action_and_does_not_execute(monkeypatch,
     assert result.pending_action.tool_name == "delete_task"
     assert result.tool_result is None
     assert "Confirmation required" in result.response
+
+
+def test_sensitive_tool_runs_preconditions_before_pending(monkeypatch, fake_groq, fake_registry):
+    use_scope(monkeypatch, ScopeCategory.IN_SCOPE)
+    fake_groq.generate_response.return_value = make_tool_message(
+        "call_9", "delete_task", '{"task_id": 50}'
+    )
+    check = Mock()
+    tool = make_tool(
+        requires_confirmation=True,
+        validate_arguments=lambda args: args,
+        check_preconditions=check,
+        execute_return={"should": "not run"},
+    )
+    fake_registry.get.return_value = tool
+
+    pending = Mock()
+    pending.id = "pa_123"
+    pending.tool_name = "delete_task"
+    pending.status = "pending"
+    pending.project_id = 7
+    pending.arguments = {"task_id": 50}
+    pending.expires_at = "2030-01-01T00:00:00Z"
+    create = Mock(return_value=pending)
+    monkeypatch.setattr(chat_service, "create_pending_action", create)
+
+    db = Mock()
+    chat_service.process_chat_message(message="delete task 50", project_id=7, db=db)
+
+    check.assert_called_once_with(
+        arguments={"task_id": 50},
+        project_id=7,
+        db=db,
+    )
+    create.assert_called_once()
+    tool.execute.assert_not_called()
+
+
+def test_sensitive_tool_precondition_failure_skips_pending(monkeypatch, fake_groq, fake_registry):
+    use_scope(monkeypatch, ScopeCategory.IN_SCOPE)
+    fake_groq.generate_response.return_value = make_tool_message(
+        "call_10", "delete_task", '{"task_id": 50}'
+    )
+    tool = make_tool(
+        requires_confirmation=True,
+        validate_arguments=lambda args: args,
+        check_preconditions=Mock(
+            side_effect=AppError(
+                message="Task not found",
+                code="TASK_NOT_FOUND",
+                status_code=404,
+            )
+        ),
+    )
+    fake_registry.get.return_value = tool
+    create = Mock()
+    monkeypatch.setattr(chat_service, "create_pending_action", create)
+
+    with pytest.raises(AppError) as exc_info:
+        chat_service.process_chat_message(message="delete task 50", project_id=7, db=Mock())
+
+    assert exc_info.value.code == "TASK_NOT_FOUND"
+    create.assert_not_called()
+    tool.execute.assert_not_called()

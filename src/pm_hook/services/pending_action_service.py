@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from pm_hook.core.exceptions import AppError
@@ -46,6 +46,25 @@ def create_pending_action(
     ttl_minutes: int = DEFAULT_TTL_MINUTES,
 ) -> PendingAction:
     now = _utcnow()
+
+    # Reuse an existing live action for the same target. Avoids handing the
+    # user two confirm cards for the same operation (the second confirm
+    # would otherwise fail against the already-changed target).
+    existing = db.scalar(
+        select(PendingAction)
+        .where(
+            PendingAction.project_id == project_id,
+            PendingAction.tool_name == tool_name,
+            PendingAction.arguments == arguments,
+            PendingAction.status == "pending",
+            PendingAction.expires_at > now,
+        )
+        .order_by(PendingAction.created_at)
+        .limit(1)
+    )
+    if existing is not None:
+        return existing
+
     action = PendingAction(
         project_id=project_id,
         tool_name=tool_name,
@@ -114,6 +133,17 @@ def _load_verified_action(
         )
 
     return action
+
+
+def _mark_action_failed(
+    db: Session,
+    action: PendingAction,
+    exc: Exception,
+) -> None:
+    action.status = "failed"
+    action.error = exc.__class__.__name__
+    action.resolved_at = _utcnow()
+    db.commit()
 
 
 def reject_pending_action(
@@ -199,12 +229,23 @@ def confirm_pending_action(
             project_id=action.project_id,  # trusted, stored scope
             db=db,
         )
-    except Exception as exc:
+    except AppError as exc:
         # Mark failed for auditability, then preserve the real error behavior.
-        action.status = "failed"
-        action.error = exc.__class__.__name__
-        action.resolved_at = _utcnow()
-        db.commit()
+        _mark_action_failed(db, action, exc)
+        # The human looked at a target that no longer exists. That is a
+        # conflict with current state, not a bad URL, so make it explicit.
+        if exc.code == "TASK_NOT_FOUND":
+            raise AppError(
+                message=(
+                    "The target task no longer exists. "
+                    "It may already have been deleted."
+                ),
+                code="ACTION_TARGET_GONE",
+                status_code=409,
+            ) from exc
+        raise
+    except Exception as exc:
+        _mark_action_failed(db, action, exc)
         raise
 
     action.status = "executed"
