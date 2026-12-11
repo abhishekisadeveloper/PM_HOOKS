@@ -115,3 +115,15 @@ def test_execute_delete_task_rejects_invalid_task_id(monkeypatch):
         )
 
     fake_delete_task.assert_not_called()
+
+
+def test_delete_tool_is_marked_sensitive():
+    from pm_hook.tools.registry import ToolRegistry
+    from pm_hook.tools.task_tools import register_task_tools
+
+    registry = ToolRegistry()
+    register_task_tools(registry)
+    tool = registry.get("delete_task")
+
+    assert tool.requires_confirmation is True
+    assert tool.validate_arguments is not None

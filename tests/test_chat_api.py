@@ -45,6 +45,7 @@ def test_chat_endpoint_accepts_valid_message(monkeypatch):
         "response": "ok",
         "tool_name": None,
         "tool_result": None,
+        "pending_action": None,
     }
     assert captured == {
         "message": "Create a task for tomorrow",

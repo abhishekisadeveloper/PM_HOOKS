@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -9,6 +8,10 @@ class ToolDefinition:
     description: str
     arguments_schema: dict[str, Any]
     execute: Callable[..., Any]
+    # Sensitive tools (delete/destructive) pause for human confirmation.
+    requires_confirmation: bool = False
+    # Optional: validate/normalize args before creating a pending action.
+    validate_arguments: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
 class ToolNotFoundError(Exception):
@@ -38,7 +41,6 @@ class ToolRegistry:
                 f"Tool '{name}' is not registered"
             )
 
-        # print(f"Retrieved tool '{name}' from registry: {self._tools}")  # Debugging line
         return tool
 
     # List all registered tools in the registry

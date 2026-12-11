@@ -6,6 +6,11 @@ from sqlalchemy.orm import Session
 
 from pm_hook.exceptions.llm_exceptions import LLMError, LLMResponseError
 from pm_hook.schemas.chat import ChatMessageResponse
+from pm_hook.services.pending_action_service import (
+    build_action_summary,
+    create_pending_action,
+    to_pending_action_response,
+)
 from pm_hook.tools.registry import ToolNotFoundError
 from pm_hook.tools.setup import tool_registry
 from pm_hook.clients.setup import groq_client
@@ -22,8 +27,7 @@ def process_chat_message(
     project_id: int,
     db: Session
 ) -> ChatMessageResponse:
-    
-    
+
     scope_result = classify_request(message)
 
     if scope_result.category == ScopeCategory.OUT_OF_SCOPE:
@@ -44,7 +48,6 @@ def process_chat_message(
             ),
         )
 
-
     # 1. Prepare conversation messages
     messages = [
         {
@@ -63,7 +66,7 @@ def process_chat_message(
         messages=messages,
         tools=groq_tools,
     )
-        
+
     # 4. Check whether Groq requested a tool
     if first_message.tool_calls:
 
@@ -79,6 +82,9 @@ def process_chat_message(
             json.dumps(assistant_message, indent=2),
         )
 
+        # Parse the model's arguments and resolve the tool.
+        # Any failure here is caused by the model, not by the user or the
+        # database, so it becomes a controlled LLM error instead of a 500.
         try:
             # Parse JSON string into Python dictionary
             arguments = json.loads(
@@ -111,6 +117,39 @@ def process_chat_message(
                 "I couldn't complete that request. Please try rephrasing it."
             ) from exc
 
+        # Validate before creating a pending action so bad args are never stored.
+        if tool.validate_arguments is not None:
+            try:
+                arguments = tool.validate_arguments(arguments)
+            except ValidationError as exc:
+                logger.warning("Tool argument validation failed: %s", exc)
+                raise LLMResponseError(
+                    "I couldn't complete that request. Please try rephrasing it."
+                ) from exc
+
+        # Sensitive actions pause here. No DB mutation, no tool execution.
+        if tool.requires_confirmation:
+            action = create_pending_action(
+                db,
+                project_id=project_id,   # trusted backend scope
+                tool_name=tool_name,
+                arguments=arguments,     # validated args only
+            )
+
+            return ChatMessageResponse(
+                success=True,
+                response=(
+                    f"Confirmation required: {build_action_summary(tool_name, arguments)}. "
+                    "Please confirm or cancel this action."
+                ),
+                tool_name=tool_name,
+                tool_result=None,
+                pending_action=to_pending_action_response(action),
+            )
+
+        # Execute the tool. Real business errors (AppError, e.g. project not
+        # found) must propagate with their own status codes. Only invalid
+        # model-supplied arguments are converted into an LLM error.
         try:
             tool_result = tool.execute(
                 arguments=arguments,
@@ -123,6 +162,9 @@ def process_chat_message(
                 "I couldn't complete that request. Please try rephrasing it."
             ) from exc
 
+        # The tool succeeded. From here on, a failed summary must NOT make
+        # the client think the operation failed: the DB write already
+        # happened, and tool_result is the proof of success.
         tool_message = {
             "role": "tool",
             "tool_call_id": tool_call.id,          # must match the assistant message
@@ -165,7 +207,6 @@ def process_chat_message(
                 "result": tool_result,
             },
         )
-
 
     # 5. Normal text response
     return ChatMessageResponse(

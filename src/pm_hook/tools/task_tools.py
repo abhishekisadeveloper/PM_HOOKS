@@ -1,4 +1,3 @@
-
 from pydantic import Field
 from typing import Any
 from sqlalchemy.orm import Session
@@ -13,7 +12,8 @@ from pydantic import BaseModel
 
 class CreateTaskToolArgs(CreateTaskRequest):
     pass
-    
+
+
 class DeleteTaskToolArgs(BaseModel):
     task_id: int = Field(
         gt=0,
@@ -42,16 +42,22 @@ def execute_create_task(
 
     return response.model_dump(mode="json")
 
+
+def validate_delete_task_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
+    # Validate before storing a pending action so we never persist bad args.
+    validated = DeleteTaskToolArgs.model_validate(arguments)
+    return validated.model_dump()
+
+
 def execute_delete_task(
     arguments: dict[str, Any],
     project_id: int,
     db: Session,
 ) -> dict[str, Any]:
-
     validated = DeleteTaskToolArgs.model_validate(arguments)
 
     delete_task(
-        db=db,        
+        db=db,
         project_id=project_id,
         task_id=validated.task_id,
     )
@@ -61,6 +67,7 @@ def execute_delete_task(
         "message": "Task deleted successfully",
         "task_id": validated.task_id,
     }
+
 
 def register_task_tools(registry) -> None:
     registry.register(
@@ -75,8 +82,9 @@ def register_task_tools(registry) -> None:
             ),
             arguments_schema=CreateTaskToolArgs.model_json_schema(),
             execute=execute_create_task,
+            requires_confirmation=False,
         )
-    ),
+    )
     registry.register(
         ToolDefinition(
             name="delete_task",
@@ -88,6 +96,7 @@ def register_task_tools(registry) -> None:
             ),
             arguments_schema=DeleteTaskToolArgs.model_json_schema(),
             execute=execute_delete_task,
+            requires_confirmation=True,
+            validate_arguments=validate_delete_task_arguments,
         )
     )
-    # print(f"Registering task tools with registry: {registry.get('create_task')}")  # Debugging line
