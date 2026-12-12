@@ -47,9 +47,7 @@ def create_pending_action(
 ) -> PendingAction:
     now = _utcnow()
 
-    # Reuse an existing live action for the same target. Avoids handing the
-    # user two confirm cards for the same operation (the second confirm
-    # would otherwise fail against the already-changed target).
+    # Check for an existing pending action with the same target and tool. If one exists, return it instead of creating a new one.
     existing = db.scalar(
         select(PendingAction)
         .where(

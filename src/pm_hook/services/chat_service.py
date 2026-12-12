@@ -129,9 +129,8 @@ def process_chat_message(
 
         # Sensitive actions pause here. No DB mutation, no tool execution.
         if tool.requires_confirmation:
-            # Read-only gate: refuse to create a confirmation for a target
-            # that is already gone (e.g. task deleted after an earlier
-            # confirm). The confirm path still re-checks at execution time.
+            
+            # Read-only gate: refuse to create a confirmation for nonexistent targets. This prevents a malicious LLM from creating 2 pending actions for a task that doesn't exist, which could be used to probe the system.
             if tool.check_preconditions is not None:
                 tool.check_preconditions(
                     arguments=arguments,
