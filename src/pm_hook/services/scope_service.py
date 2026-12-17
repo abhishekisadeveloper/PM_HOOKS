@@ -1,10 +1,15 @@
 
 import json
+import logging
 
 from pydantic import ValidationError
 
 from pm_hook.clients.setup import groq_client
+from pm_hook.exceptions.llm_exceptions import LLMResponseError
 from pm_hook.schemas.scope import ScopeClassification
+
+
+logger = logging.getLogger(__name__)
 
 
 SCOPE_SYSTEM_PROMPT = """
@@ -62,6 +67,7 @@ def classify_request(message: str) -> ScopeClassification:
         return ScopeClassification.model_validate(result)
 
     except (json.JSONDecodeError, ValidationError, ValueError) as exc:
-        raise ValueError(
-            "Unable to classify the user request."
+        logger.warning("Scope classifier returned invalid output: %s", exc)
+        raise LLMResponseError(
+            "I couldn't complete that request. Please try rephrasing it."
         ) from exc
