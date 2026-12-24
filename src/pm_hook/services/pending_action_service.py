@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import inspect as sa_inspect, select, update
+from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.orm import Session
 
 from pm_hook.core.exceptions import AppError
@@ -17,12 +18,39 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _action_was_deleted(
+    db: Session,
+    action: PendingAction,
+    action_id: str,
+) -> bool:
+    """True when the action row is gone (e.g. cascaded by delete_project).
+
+    Uses the snapshotted ``action_id`` rather than ``action.id``: after a
+    DB-level cascade commit, the ORM instance is expired and reading any
+    attribute raises ObjectDeletedError.
+    """
+    try:
+        if sa_inspect(action).deleted:
+            return True
+    except NoInspectionAvailable:
+        pass
+
+    # A DB-level ON DELETE CASCADE does not set inspect(action).deleted.
+    # Query the row directly so we never try to update a non-existent action.
+    return (
+        db.scalar(select(PendingAction.id).where(PendingAction.id == action_id))
+        is None
+    )
+
+
 def build_action_summary(tool_name: str, arguments: dict[str, Any]) -> str:
     if tool_name == "delete_task":
         return f"Delete task {arguments.get('task_id')} from this project"
     if tool_name == "create_task":
         title = arguments.get("title", "untitled task")
         return f"Create task '{title}'"
+    if tool_name == "delete_project":
+        return "Delete this project and all its tasks and pending actions"
     return f"Run {tool_name}"
 
 
@@ -218,18 +246,25 @@ def confirm_pending_action(
 
     db.refresh(action)
 
+    # Snapshot trusted fields before execution: a destructive tool can
+    # cascade-delete this pending_action row (delete_project).
+    action_id = action.id
+    tool_name = action.tool_name
+    arguments = action.arguments
+
     # Execute the STORED action only. Never trust client-supplied tool/args.
-    tool = tool_registry.get(action.tool_name)
+    tool = tool_registry.get(tool_name)
 
     try:
         tool_result = tool.execute(
-            arguments=action.arguments,
+            arguments=arguments,
             project_id=action.project_id,  # trusted, stored scope
             db=db,
         )
     except AppError as exc:
         # Mark failed for auditability, then preserve the real error behavior.
-        _mark_action_failed(db, action, exc)
+        if not _action_was_deleted(db, action, action_id):
+            _mark_action_failed(db, action, exc)
         # The human looked at a target that no longer exists. That is a
         # conflict with current state, not a bad URL, so make it explicit.
         if exc.code == "TASK_NOT_FOUND":
@@ -243,8 +278,23 @@ def confirm_pending_action(
             ) from exc
         raise
     except Exception as exc:
-        _mark_action_failed(db, action, exc)
+        if not _action_was_deleted(db, action, action_id):
+            _mark_action_failed(db, action, exc)
         raise
+
+    if _action_was_deleted(db, action, action_id):
+        # delete_project cascades pending_actions for that project.
+        # The business operation succeeded, but no audit row remains to update.
+        return ChatMessageResponse(
+            success=True,
+            response=_build_execution_response(tool_name, tool_result),
+            tool_name=tool_name,
+            tool_result={
+                "arguments": arguments,
+                "result": tool_result,
+            },
+            pending_action=None,
+        )
 
     action.status = "executed"
     action.result = tool_result
@@ -255,10 +305,10 @@ def confirm_pending_action(
 
     return ChatMessageResponse(
         success=True,
-        response=_build_execution_response(action.tool_name, tool_result),
-        tool_name=action.tool_name,
+        response=_build_execution_response(tool_name, tool_result),
+        tool_name=tool_name,
         tool_result={
-            "arguments": action.arguments,
+            "arguments": arguments,
             "result": tool_result,
         },
         pending_action=to_pending_action_response(action),
@@ -272,4 +322,6 @@ def _build_execution_response(tool_name: str, tool_result: dict[str, Any]) -> st
     if tool_name == "create_task":
         title = tool_result.get("title", "task")
         return f"Task '{title}' was created successfully."
+    if tool_name == "delete_project":
+        return "Project was deleted successfully along with its tasks and pending actions."
     return "Action completed successfully."
