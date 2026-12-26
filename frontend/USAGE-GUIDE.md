@@ -50,10 +50,10 @@ Use semantic roles strictly:
 
 ## Spacing & shape
 
-8px spacing system with 4px half-step (`xs:4, sm:8, md:16, lg:24, xl:32, 2xl:48`, extended `3xl:64, 4xl:80, 5xl:96`):
+8px spacing system with 4px half-step (`xs:4, sm:8, md:16, lg:24, xl:32, 2xl:48`, extended `3xl:64, 4xl:80, 5xl:96`). Utilities use the `pm-` prefix (`p-pm-md`, `px-pm-lg`, `gap-pm-sm`, …) so Tailwind's built-in width/max-width scales (`max-w-md`, `w-lg`, …) stay intact:
 
 ```tsx
-<section className="p-lg gap-md rounded-lg border border-outline bg-surface" />
+<section className="p-pm-lg gap-pm-md rounded-lg border border-outline bg-surface" />
 ```
 
 - Inputs: `min-h-[var(--ds-control-input)]` (42px), radius `rounded-default` (8px)

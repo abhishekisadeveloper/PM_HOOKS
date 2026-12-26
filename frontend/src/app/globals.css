@@ -99,16 +99,16 @@
   --text-mono-sm--letter-spacing: var(--ds-tracking-mono-sm);
   --text-mono-sm--font-weight: var(--ds-font-weight-mono-sm);
 
-  /* Spacing */
-  --spacing-xs: var(--ds-space-xs);
-  --spacing-sm: var(--ds-space-sm);
-  --spacing-md: var(--ds-space-md);
-  --spacing-lg: var(--ds-space-lg);
-  --spacing-xl: var(--ds-space-xl);
-  --spacing-2xl: var(--ds-space-2xl);
-  --spacing-3xl: var(--ds-space-3xl);
-  --spacing-4xl: var(--ds-space-4xl);
-  --spacing-5xl: var(--ds-space-5xl);
+  /* Spacing — prefixed so built-in width/max-width scales (max-w-md, etc.) are not clobbered */
+  --spacing-pm-xs: var(--ds-space-xs);
+  --spacing-pm-sm: var(--ds-space-sm);
+  --spacing-pm-md: var(--ds-space-md);
+  --spacing-pm-lg: var(--ds-space-lg);
+  --spacing-pm-xl: var(--ds-space-xl);
+  --spacing-pm-2xl: var(--ds-space-2xl);
+  --spacing-pm-3xl: var(--ds-space-3xl);
+  --spacing-pm-4xl: var(--ds-space-4xl);
+  --spacing-pm-5xl: var(--ds-space-5xl);
 
   /* Radii */
   --radius-sm: var(--ds-radius-sm);
@@ -122,6 +122,9 @@
   --ease-state: var(--ds-ease-state);
   --ease-enter: var(--ds-ease-enter);
   --ease-exit: var(--ds-ease-exit);
+  --transition-duration-state-change: var(--ds-motion-state);
+  --transition-duration-surface-enter: var(--ds-motion-enter);
+  --transition-duration-surface-exit: var(--ds-motion-exit);
 
   /* Elevation */
   --shadow-subtle: var(--ds-shadow-subtle);

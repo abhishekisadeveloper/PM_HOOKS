@@ -66,6 +66,7 @@ frontend/
 **Strict rules:**
 - **CSS files in `src/styles/` are canonical.** `globals.css` only maps `--ds-*` variables into Tailwind utilities via `@theme inline` — never redefines values.
 - **No hardcoded hex colors, font sizes, or spacing px values in components.** Use Tailwind utilities or `var(--ds-*)`.
+- Spacing utilities use the `pm-` prefix (`p-pm-md`, `gap-pm-sm`, `px-pm-lg`) to avoid clobbering Tailwind's built-in `max-w-*`/`w-*` scales.
 - `Typography.jsx` uses only `.pm-type-*` classes; `typography.js` is a documented mirror to keep in sync if JS animation/config is added.
 - Light mode only; dark mode is a commented hook in `colors.css`, not active.
 - 8px spacing system with 4px half-step; Inter + Source Code Pro; 100ms state / 200ms enter / 150ms exit motion; `prefers-reduced-motion` respected.

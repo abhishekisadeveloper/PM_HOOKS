@@ -25,4 +25,12 @@
   /* Elevation — floating surfaces only (modals, drawers, dropdowns, toasts) */
   --ds-shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.04);
   --ds-shadow-floating: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+
+  /* Layout dimensions */
+  --ds-layout-sidebar: 240px;
+  --ds-layout-sidebar-rail: 56px;
+  --ds-layout-assistant: 400px;
+  --ds-layout-assistant-min: 320px;
+  --ds-layout-assistant-max: 520px;
+  --ds-layout-progress-min: 200px;
 }

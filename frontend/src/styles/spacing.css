@@ -15,4 +15,6 @@
   /* Control heights */
   --ds-control-input: 42px;
   --ds-control-button: 38px;
+  --ds-control-nav: 36px;
+  --ds-control-tab: 32px;
 }
