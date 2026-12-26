@@ -1,0 +1,142 @@
+/* PM Hook Design System — Typography tokens.
+   Canonical font families, sizes, weights, line heights, and tracking.
+   Variant classes below consume only these variables — no hardcoded values. */
+
+:root {
+  /* Font families (populated by next/font variables in layout.tsx) */
+  --ds-font-family-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  --ds-font-family-mono: var(--font-source-code-pro), "Source Code Pro", ui-monospace, monospace;
+
+  /* Weights */
+  --ds-font-weight-regular: 400;
+  --ds-font-weight-medium: 500;
+  --ds-font-weight-semibold: 600;
+
+  /* headline-lg — 26 / 34 / 600 / -0.4px */
+  --ds-font-size-headline-lg: 26px;
+  --ds-line-height-headline-lg: 34px;
+  --ds-font-weight-headline-lg: var(--ds-font-weight-semibold);
+  --ds-tracking-headline-lg: -0.4px;
+
+  /* headline-md — 24 / 32 / 600 / -0.3px */
+  --ds-font-size-headline-md: 24px;
+  --ds-line-height-headline-md: 32px;
+  --ds-font-weight-headline-md: var(--ds-font-weight-semibold);
+  --ds-tracking-headline-md: -0.3px;
+
+  /* title-lg — 18 / 26 / 600 / -0.2px */
+  --ds-font-size-title-lg: 18px;
+  --ds-line-height-title-lg: 26px;
+  --ds-font-weight-title-lg: var(--ds-font-weight-semibold);
+  --ds-tracking-title-lg: -0.2px;
+
+  /* title-md — 16 / 24 / 600 / -0.1px */
+  --ds-font-size-title-md: 16px;
+  --ds-line-height-title-md: 24px;
+  --ds-font-weight-title-md: var(--ds-font-weight-semibold);
+  --ds-tracking-title-md: -0.1px;
+
+  /* body-md — 14 / 22 / 400 / 0 */
+  --ds-font-size-body-md: 14px;
+  --ds-line-height-body-md: 22px;
+  --ds-font-weight-body-md: var(--ds-font-weight-regular);
+  --ds-tracking-body-md: 0px;
+
+  /* body-sm — 13 / 20 / 400 / 0 */
+  --ds-font-size-body-sm: 13px;
+  --ds-line-height-body-sm: 20px;
+  --ds-font-weight-body-sm: var(--ds-font-weight-regular);
+  --ds-tracking-body-sm: 0px;
+
+  /* label-lg — 14 / 20 / 500 / 0 */
+  --ds-font-size-label-lg: 14px;
+  --ds-line-height-label-lg: 20px;
+  --ds-font-weight-label-lg: var(--ds-font-weight-medium);
+  --ds-tracking-label-lg: 0px;
+
+  /* label-md — 12 / 16 / 500 / 0.1px */
+  --ds-font-size-label-md: 12px;
+  --ds-line-height-label-md: 16px;
+  --ds-font-weight-label-md: var(--ds-font-weight-medium);
+  --ds-tracking-label-md: 0.1px;
+
+  /* label-sm — 12 / 16 / 500 / 0.2px */
+  --ds-font-size-label-sm: 12px;
+  --ds-line-height-label-sm: 16px;
+  --ds-font-weight-label-sm: var(--ds-font-weight-medium);
+  --ds-tracking-label-sm: 0.2px;
+
+  /* mono-sm — 12 / 18 / 500 / 0 */
+  --ds-font-size-mono-sm: 12px;
+  --ds-line-height-mono-sm: 18px;
+  --ds-font-weight-mono-sm: var(--ds-font-weight-medium);
+  --ds-tracking-mono-sm: 0px;
+}
+
+/* Variant classes used by Typography.jsx. Every value comes from the tokens above. */
+.pm-type-headline-lg {
+  font-size: var(--ds-font-size-headline-lg);
+  line-height: var(--ds-line-height-headline-lg);
+  font-weight: var(--ds-font-weight-headline-lg);
+  letter-spacing: var(--ds-tracking-headline-lg);
+}
+.pm-type-headline-md {
+  font-size: var(--ds-font-size-headline-md);
+  line-height: var(--ds-line-height-headline-md);
+  font-weight: var(--ds-font-weight-headline-md);
+  letter-spacing: var(--ds-tracking-headline-md);
+}
+.pm-type-title-lg {
+  font-size: var(--ds-font-size-title-lg);
+  line-height: var(--ds-line-height-title-lg);
+  font-weight: var(--ds-font-weight-title-lg);
+  letter-spacing: var(--ds-tracking-title-lg);
+}
+.pm-type-title-md {
+  font-size: var(--ds-font-size-title-md);
+  line-height: var(--ds-line-height-title-md);
+  font-weight: var(--ds-font-weight-title-md);
+  letter-spacing: var(--ds-tracking-title-md);
+}
+.pm-type-body-md {
+  font-size: var(--ds-font-size-body-md);
+  line-height: var(--ds-line-height-body-md);
+  font-weight: var(--ds-font-weight-body-md);
+  letter-spacing: var(--ds-tracking-body-md);
+}
+.pm-type-body-sm {
+  font-size: var(--ds-font-size-body-sm);
+  line-height: var(--ds-line-height-body-sm);
+  font-weight: var(--ds-font-weight-body-sm);
+  letter-spacing: var(--ds-tracking-body-sm);
+}
+.pm-type-label-lg {
+  font-size: var(--ds-font-size-label-lg);
+  line-height: var(--ds-line-height-label-lg);
+  font-weight: var(--ds-font-weight-label-lg);
+  letter-spacing: var(--ds-tracking-label-lg);
+}
+.pm-type-label-md {
+  font-size: var(--ds-font-size-label-md);
+  line-height: var(--ds-line-height-label-md);
+  font-weight: var(--ds-font-weight-label-md);
+  letter-spacing: var(--ds-tracking-label-md);
+}
+.pm-type-label-sm {
+  font-size: var(--ds-font-size-label-sm);
+  line-height: var(--ds-line-height-label-sm);
+  font-weight: var(--ds-font-weight-label-sm);
+  letter-spacing: var(--ds-tracking-label-sm);
+}
+.pm-type-mono-sm {
+  font-family: var(--ds-font-family-mono);
+  font-size: var(--ds-font-size-mono-sm);
+  line-height: var(--ds-line-height-mono-sm);
+  font-weight: var(--ds-font-weight-mono-sm);
+  letter-spacing: var(--ds-tracking-mono-sm);
+}
+
+/* Tabular numerals for dates, IDs, counts, and confirmation countdowns. */
+.pm-tabular {
+  font-variant-numeric: tabular-nums;
+}

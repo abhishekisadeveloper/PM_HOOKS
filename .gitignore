@@ -12,3 +12,9 @@ wheels/
 .env.*
 !.env.example
 test_db.py
+
+# Next.js frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+

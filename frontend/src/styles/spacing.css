@@ -1,0 +1,18 @@
+/* PM Hook Design System — Spacing tokens.
+   4px base unit; the core 8px system uses xs through 2xl, extended to 5xl for large layout gaps. */
+
+:root {
+  --ds-space-xs: 4px;   /* half-step micro-alignments */
+  --ds-space-sm: 8px;
+  --ds-space-md: 16px;
+  --ds-space-lg: 24px;
+  --ds-space-xl: 32px;
+  --ds-space-2xl: 48px;
+  --ds-space-3xl: 64px;
+  --ds-space-4xl: 80px;
+  --ds-space-5xl: 96px;
+
+  /* Control heights */
+  --ds-control-input: 42px;
+  --ds-control-button: 38px;
+}

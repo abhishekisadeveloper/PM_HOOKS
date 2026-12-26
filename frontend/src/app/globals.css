@@ -1,0 +1,157 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/* PM Hook Design System — Tailwind bridge.
+   All values live in src/styles/*.css as --ds-* tokens.
+   This file only maps them to Tailwind utilities; no values are redefined here. */
+
+@theme inline {
+  /* Colors */
+  --color-primary: var(--ds-color-primary);
+  --color-on-primary: var(--ds-color-on-primary);
+  --color-primary-hover: var(--ds-color-primary-hover);
+  --color-on-primary-hover: var(--ds-color-on-primary-hover);
+  --color-primary-container: var(--ds-color-primary-container);
+  --color-on-primary-container: var(--ds-color-on-primary-container);
+
+  --color-surface: var(--ds-color-surface);
+  --color-on-surface: var(--ds-color-on-surface);
+  --color-surface-app: var(--ds-color-surface-app);
+  --color-on-surface-app: var(--ds-color-on-surface-app);
+  --color-surface-secondary: var(--ds-color-surface-secondary);
+  --color-on-surface-secondary: var(--ds-color-on-surface-secondary);
+  --color-surface-hover: var(--ds-color-surface-hover);
+  --color-on-surface-variant: var(--ds-color-on-surface-variant);
+  --color-on-surface-subtle: var(--ds-color-on-surface-subtle);
+  --color-on-surface-muted: var(--ds-color-on-surface-muted);
+
+  --color-outline: var(--ds-color-outline);
+  --color-outline-strong: var(--ds-color-outline-strong);
+
+  --color-destructive: var(--ds-color-destructive);
+  --color-on-destructive: var(--ds-color-on-destructive);
+  --color-destructive-hover: var(--ds-color-destructive-hover);
+  --color-destructive-container: var(--ds-color-destructive-container);
+  --color-on-destructive-container: var(--ds-color-on-destructive-container);
+  --color-destructive-border: var(--ds-color-destructive-border);
+
+  --color-warning: var(--ds-color-warning);
+  --color-on-warning: var(--ds-color-on-warning);
+  --color-warning-container: var(--ds-color-warning-container);
+  --color-on-warning-container: var(--ds-color-on-warning-container);
+  --color-warning-border: var(--ds-color-warning-border);
+
+  --color-success: var(--ds-color-success);
+  --color-on-success: var(--ds-color-on-success);
+  --color-success-container: var(--ds-color-success-container);
+  --color-on-success-container: var(--ds-color-on-success-container);
+  --color-success-border: var(--ds-color-success-border);
+
+  --color-info: var(--ds-color-info);
+  --color-on-info: var(--ds-color-on-info);
+  --color-info-container: var(--ds-color-info-container);
+  --color-on-info-container: var(--ds-color-on-info-container);
+  --color-info-border: var(--ds-color-info-border);
+
+  /* Fonts */
+  --font-sans: var(--ds-font-family-sans);
+  --font-mono: var(--ds-font-family-mono);
+
+  /* Typography scale */
+  --text-headline-lg: var(--ds-font-size-headline-lg);
+  --text-headline-lg--line-height: var(--ds-line-height-headline-lg);
+  --text-headline-lg--letter-spacing: var(--ds-tracking-headline-lg);
+  --text-headline-lg--font-weight: var(--ds-font-weight-headline-lg);
+  --text-headline-md: var(--ds-font-size-headline-md);
+  --text-headline-md--line-height: var(--ds-line-height-headline-md);
+  --text-headline-md--letter-spacing: var(--ds-tracking-headline-md);
+  --text-headline-md--font-weight: var(--ds-font-weight-headline-md);
+  --text-title-lg: var(--ds-font-size-title-lg);
+  --text-title-lg--line-height: var(--ds-line-height-title-lg);
+  --text-title-lg--letter-spacing: var(--ds-tracking-title-lg);
+  --text-title-lg--font-weight: var(--ds-font-weight-title-lg);
+  --text-title-md: var(--ds-font-size-title-md);
+  --text-title-md--line-height: var(--ds-line-height-title-md);
+  --text-title-md--letter-spacing: var(--ds-tracking-title-md);
+  --text-title-md--font-weight: var(--ds-font-weight-title-md);
+  --text-body-md: var(--ds-font-size-body-md);
+  --text-body-md--line-height: var(--ds-line-height-body-md);
+  --text-body-md--letter-spacing: var(--ds-tracking-body-md);
+  --text-body-md--font-weight: var(--ds-font-weight-body-md);
+  --text-body-sm: var(--ds-font-size-body-sm);
+  --text-body-sm--line-height: var(--ds-line-height-body-sm);
+  --text-body-sm--letter-spacing: var(--ds-tracking-body-sm);
+  --text-body-sm--font-weight: var(--ds-font-weight-body-sm);
+  --text-label-lg: var(--ds-font-size-label-lg);
+  --text-label-lg--line-height: var(--ds-line-height-label-lg);
+  --text-label-lg--letter-spacing: var(--ds-tracking-label-lg);
+  --text-label-lg--font-weight: var(--ds-font-weight-label-lg);
+  --text-label-md: var(--ds-font-size-label-md);
+  --text-label-md--line-height: var(--ds-line-height-label-md);
+  --text-label-md--letter-spacing: var(--ds-tracking-label-md);
+  --text-label-md--font-weight: var(--ds-font-weight-label-md);
+  --text-label-sm: var(--ds-font-size-label-sm);
+  --text-label-sm--line-height: var(--ds-line-height-label-sm);
+  --text-label-sm--letter-spacing: var(--ds-tracking-label-sm);
+  --text-label-sm--font-weight: var(--ds-font-weight-label-sm);
+  --text-mono-sm: var(--ds-font-size-mono-sm);
+  --text-mono-sm--line-height: var(--ds-line-height-mono-sm);
+  --text-mono-sm--letter-spacing: var(--ds-tracking-mono-sm);
+  --text-mono-sm--font-weight: var(--ds-font-weight-mono-sm);
+
+  /* Spacing */
+  --spacing-xs: var(--ds-space-xs);
+  --spacing-sm: var(--ds-space-sm);
+  --spacing-md: var(--ds-space-md);
+  --spacing-lg: var(--ds-space-lg);
+  --spacing-xl: var(--ds-space-xl);
+  --spacing-2xl: var(--ds-space-2xl);
+  --spacing-3xl: var(--ds-space-3xl);
+  --spacing-4xl: var(--ds-space-4xl);
+  --spacing-5xl: var(--ds-space-5xl);
+
+  /* Radii */
+  --radius-sm: var(--ds-radius-sm);
+  --radius-default: var(--ds-radius-default);
+  --radius-md: var(--ds-radius-md);
+  --radius-lg: var(--ds-radius-lg);
+  --radius-xl: var(--ds-radius-xl);
+  --radius-full: var(--ds-radius-full);
+
+  /* Motion */
+  --ease-state: var(--ds-ease-state);
+  --ease-enter: var(--ds-ease-enter);
+  --ease-exit: var(--ds-ease-exit);
+
+  /* Elevation */
+  --shadow-subtle: var(--ds-shadow-subtle);
+  --shadow-floating: var(--ds-shadow-floating);
+}
+
+@layer base {
+  html {
+    font-family: var(--ds-font-family-sans);
+    background-color: var(--ds-color-surface-app);
+    color: var(--ds-color-on-surface);
+  }
+
+  body {
+    font-size: var(--ds-font-size-body-md);
+    line-height: var(--ds-line-height-body-md);
+    font-weight: var(--ds-font-weight-body-md);
+  }
+
+  * {
+    border-color: var(--ds-color-outline);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

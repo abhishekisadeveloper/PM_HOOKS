@@ -1,0 +1,61 @@
+/* PM Hook Design System — Color tokens (light mode only).
+   Canonical values. Components consume semantic aliases via Tailwind utilities or var(--ds-...).
+   Never hardcode hex values in components or in globals.css. */
+
+:root {
+  /* Primary / AI accent */
+  --ds-color-primary: #0f172a;
+  --ds-color-on-primary: #ffffff;
+  --ds-color-primary-hover: #1e293b;
+  --ds-color-on-primary-hover: #ffffff;
+  --ds-color-primary-container: #f1f5f9;
+  --ds-color-on-primary-container: #0f172a;
+
+  /* Surfaces */
+  --ds-color-surface: #ffffff;
+  --ds-color-on-surface: #0f172a;
+  --ds-color-surface-app: #f8fafc;
+  --ds-color-on-surface-app: #0f172a;
+  --ds-color-surface-secondary: #f1f5f9;
+  --ds-color-on-surface-secondary: #0f172a;
+  --ds-color-surface-hover: #f1f5f9;
+  --ds-color-on-surface-variant: #64748b;
+  --ds-color-on-surface-subtle: #475569;
+  --ds-color-on-surface-muted: #94a3b8;
+
+  /* Outlines */
+  --ds-color-outline: #e2e8f0;
+  --ds-color-outline-strong: #cbd5e1;
+
+  /* Destructive */
+  --ds-color-destructive: #dc2626;
+  --ds-color-on-destructive: #ffffff;
+  --ds-color-destructive-hover: #b91c1c;
+  --ds-color-destructive-container: #fef2f2;
+  --ds-color-on-destructive-container: #991b1b;
+  --ds-color-destructive-border: #fecaca;
+
+  /* Warning / Human Confirmation Gateway */
+  --ds-color-warning: #d97706;
+  --ds-color-on-warning: #2a2a2a;
+  --ds-color-warning-container: #fffbeb;
+  --ds-color-on-warning-container: #92400e;
+  --ds-color-warning-border: #fcd34d;
+
+  /* Completed / Success */
+  --ds-color-success: #16a34a;
+  --ds-color-on-success: #272727;
+  --ds-color-success-container: #f0fdf4;
+  --ds-color-on-success-container: #166534;
+  --ds-color-success-border: #bbf7d0;
+
+  /* In progress / Info */
+  --ds-color-info: #2563eb;
+  --ds-color-on-info: #ffffff;
+  --ds-color-info-container: #eff6ff;
+  --ds-color-on-info-container: #1e40af;
+  --ds-color-info-border: #bfdbfe;
+}
+
+/* Dark mode is intentionally deferred — PM Hook is light-mode only.
+   When added later, override the --ds-color-* variables under [data-theme="dark"]. */

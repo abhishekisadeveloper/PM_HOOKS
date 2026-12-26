@@ -1,0 +1,28 @@
+/* PM Hook Design System — Master token file.
+   Imports every token category. globals.css imports this once via layout.tsx. */
+
+@import "./colors.css";
+@import "./spacing.css";
+@import "./typography.css";
+
+:root {
+  /* Radii */
+  --ds-radius-sm: 6px;
+  --ds-radius-default: 8px;
+  --ds-radius-md: 10px;
+  --ds-radius-lg: 12px;
+  --ds-radius-xl: 14px;
+  --ds-radius-full: 9999px;
+
+  /* Motion */
+  --ds-motion-state: 100ms;
+  --ds-motion-enter: 200ms;
+  --ds-motion-exit: 150ms;
+  --ds-ease-state: ease-out;
+  --ds-ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ds-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+
+  /* Elevation — floating surfaces only (modals, drawers, dropdowns, toasts) */
+  --ds-shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ds-shadow-floating: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+}
