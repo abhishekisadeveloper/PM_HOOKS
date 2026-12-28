@@ -19,8 +19,19 @@ import { ToastContainer } from "@/components/organisms/ToastContainer";
 import type { TaskFilter } from "@/components/molecules/FilterTabs";
 import type { ViewMode } from "@/components/molecules/ViewToggle";
 import type { Message, Project, Task, Toast } from "@/types";
-import { listProjects, listTasks, type ProjectResponse, type TaskResponse } from "@/api/client";
-import { ApiError } from "@/api/client";
+import {
+  ApiError,
+  createProject,
+  createTask,
+  deleteProject,
+  deleteTask,
+  listProjects,
+  listTasks,
+  updateProject,
+  updateTask,
+  type ProjectResponse,
+  type TaskResponse,
+} from "@/api/client";
 
 const PAGE_SIZE = 10;
 
@@ -139,6 +150,35 @@ export function MainWorkspaceScreen() {
       .finally(() => setTasksLoading(false));
   }
 
+  /* Per roulbook.md §3: every successful mutation calls refreshAll() so manual
+     and AI-driven views never drift. Re-fetches projects and the active
+     project's tasks, keeping state in sync with the server. */
+  async function refreshAll() {
+    setProjectsLoading(true);
+    setTasksLoading(true);
+    try {
+      const response = await listProjects();
+      setProjects(response.map(mapProject));
+      if (!activeProjectId && response.length > 0) {
+        setActiveProjectId(String(response[0].id));
+      } else if (activeProjectId && /^\d+$/.test(activeProjectId)) {
+        const taskResponse = await listTasks(activeProjectId);
+        setTasksByProject((prev) => ({
+          ...prev,
+          [activeProjectId]: taskResponse.items.map(mapTask),
+        }));
+      }
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Failed to refresh data.",
+        "error",
+      );
+    } finally {
+      setProjectsLoading(false);
+      setTasksLoading(false);
+    }
+  }
+
   /* Mount: load the real projects list. Auto-select the first project so the
      workspace isn't blank when there's data already. */
   useEffect(() => {
@@ -212,99 +252,99 @@ export function MainWorkspaceScreen() {
     if (project) showToast(`Switched to ${project.name} (chat cleared for new scope)`, "info");
   }
 
-  function handleTaskSubmit(value: TaskFormValue) {
-    if (editingTaskId) {
-      setTasksByProject((prev) => ({
-        ...prev,
-        [activeProjectId]: (prev[activeProjectId] ?? []).map((task) =>
-          task.id === editingTaskId
-            ? {
-                ...task,
-                title: value.title,
-                description: value.description,
-                status: value.status,
-                dueDate: value.dueDate,
-              }
-            : task,
-        ),
-      }));
-      showToast("Task updated successfully.");
-    } else {
-      const newTask: Task = {
-        id: `t-${Date.now()}`,
-        title: value.title,
-        description: value.description,
-        status: value.status,
-        dueDate: value.dueDate,
-        createdAt: new Date().toISOString().slice(0, 10),
-      };
-      setTasksByProject((prev) => ({
-        ...prev,
-        [activeProjectId]: [newTask, ...(prev[activeProjectId] ?? [])],
-      }));
-      showToast("Task created successfully.");
+  async function handleTaskSubmit(value: TaskFormValue) {
+    if (!activeProjectId || !/^\d+$/.test(activeProjectId)) {
+      showToast("Select a real project before adding tasks.", "warning");
+      return;
     }
-    setTaskModalOpen(false);
-    setEditingTaskId(null);
-  }
 
-  function handleDeleteSelectedTask() {
-    setTasksByProject((prev) => ({
-      ...prev,
-      [activeProjectId]: (prev[activeProjectId] ?? []).filter(
-        (t) => t.id !== selectedTaskId,
-      ),
-    }));
-    setSelectedTaskId(null);
-    showToast("Task deleted.");
-  }
-
-  function handleProjectSubmit(value: ProjectFormValue) {
-    if (editingProjectId) {
-      setProjects((prev) =>
-        prev.map((p) =>
-          p.id === editingProjectId
-            ? { ...p, name: value.name, description: value.description }
-            : p,
-        ),
+    try {
+      if (editingTaskId) {
+        await updateTask(activeProjectId, editingTaskId, {
+          title: value.title,
+          description: value.description ?? undefined,
+          status: value.status,
+          due_date: value.dueDate || null,
+        });
+      } else {
+        await createTask(activeProjectId, {
+          title: value.title,
+          description: value.description ?? undefined,
+          status: value.status,
+          due_date: value.dueDate || null,
+        });
+      }
+      setTaskModalOpen(false);
+      setEditingTaskId(null);
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Failed to save task.",
+        "error",
       );
-      showToast("Project updated successfully.");
-    } else {
-      const id = `proj-${Date.now()}`;
-      setProjects((prev) => [
-        ...prev,
-        {
-          id,
-          name: value.name,
-          description: value.description,
-          dotClass: "bg-primary",
-          icon: "folder",
-        },
-      ]);
-      setTasksByProject((prev) => ({ ...prev, [id]: [] }));
-      setActiveProjectId(id);
-      showToast("Project created successfully.");
     }
-    setProjectModalOpen(false);
-    setEditingProjectId(null);
   }
 
-  function handleConfirmDeleteProject() {
+  async function handleDeleteSelectedTask() {
+    if (!activeProjectId || !selectedTaskId || !/^\d+$/.test(selectedTaskId)) return;
+
+    try {
+      await deleteTask(activeProjectId, selectedTaskId);
+      setSelectedTaskId(null);
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Failed to delete task.",
+        "error",
+      );
+    }
+  }
+
+  async function handleProjectSubmit(value: ProjectFormValue) {
+    try {
+      if (editingProjectId) {
+        await updateProject(editingProjectId, {
+          name: value.name,
+          description: value.description ?? undefined,
+        });
+      } else {
+        const created = await createProject({
+          name: value.name,
+          description: value.description ?? undefined,
+        });
+        setActiveProjectId(String(created.id));
+      }
+      setProjectModalOpen(false);
+      setEditingProjectId(null);
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Failed to save project.",
+        "error",
+      );
+    }
+  }
+
+  async function handleConfirmDeleteProject() {
     if (!activeProjectId || projects.length <= 1) {
       showToast("At least one project must remain.", "warning");
       setDeleteProjectName(null);
       return;
     }
-    setProjects((prev) => prev.filter((p) => p.id !== activeProjectId));
-    setTasksByProject((prev) => {
-      const next = { ...prev };
-      delete next[activeProjectId];
-      return next;
-    });
-    const remaining = projects.find((p) => p.id !== activeProjectId);
-    setActiveProjectId(remaining?.id ?? "");
-    setDeleteProjectName(null);
-    showToast("Project deleted.");
+
+    try {
+      await deleteProject(activeProjectId);
+      setDeleteProjectName(null);
+
+      const remaining = projects.find((p) => p.id !== activeProjectId);
+      setActiveProjectId(remaining?.id ?? "");
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Failed to delete project.",
+        "error",
+      );
+    }
   }
 
   function handleSendMessage(text: string) {
