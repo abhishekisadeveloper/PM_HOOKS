@@ -1,12 +1,12 @@
 import { CounterBadge } from "@/components/atoms/Badge";
 import { TaskCard } from "./TaskCard";
-import type { DemoTask, TaskStatus } from "@/lib/placeholders";
+import type { Task, TaskStatus } from "@/types";
 
 interface BoardColumnProps {
   status: TaskStatus;
   title: string;
-  tasks: DemoTask[];
-  onOpenTask: (task: DemoTask) => void;
+  tasks: Task[];
+  onOpenTask: (task: Task) => void;
 }
 
 export function BoardColumn({ status, title, tasks, onOpenTask }: BoardColumnProps) {

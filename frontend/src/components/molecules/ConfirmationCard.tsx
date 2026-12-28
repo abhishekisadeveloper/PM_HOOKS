@@ -1,7 +1,7 @@
 import { Icon } from "@/components/atoms/Icon";
 import { Button } from "@/components/atoms/Button";
 import { Mono, TitleMd } from "@/styles/Typography";
-import type { DemoPendingAction } from "@/lib/placeholders";
+import type { PendingAction } from "@/types";
 
 export function formatTimer(sec: number): string {
   const minutes = String(Math.floor(sec / 60)).padStart(2, "0");
@@ -10,7 +10,7 @@ export function formatTimer(sec: number): string {
 }
 
 interface ConfirmationCardProps {
-  action: DemoPendingAction;
+  action: PendingAction;
   timerId?: string;
   onConfirm: () => void;
   onReject: () => void;

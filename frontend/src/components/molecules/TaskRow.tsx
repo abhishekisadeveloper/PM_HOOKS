@@ -1,9 +1,9 @@
 import { Icon } from "@/components/atoms/Icon";
 import { StatusBadge } from "@/components/atoms/Badge";
-import type { DemoTask } from "@/lib/placeholders";
+import type { Task } from "@/types";
 
 interface TaskRowProps {
-  task: DemoTask;
+  task: Task;
   onOpen: () => void;
   onEdit: () => void;
 }

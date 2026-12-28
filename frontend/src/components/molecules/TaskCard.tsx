@@ -1,8 +1,8 @@
 import { StatusBadge } from "@/components/atoms/Badge";
-import type { DemoTask } from "@/lib/placeholders";
+import type { Task } from "@/types";
 
 interface TaskCardProps {
-  task: DemoTask;
+  task: Task;
   onOpen: () => void;
 }
 

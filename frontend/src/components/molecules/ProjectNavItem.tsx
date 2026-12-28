@@ -1,8 +1,8 @@
 import { Icon } from "@/components/atoms/Icon";
-import type { DemoProject } from "@/lib/placeholders";
+import type { Project } from "@/types";
 
 interface ProjectNavItemProps {
-  project: DemoProject;
+  project: Project;
   active: boolean;
   onSelect: () => void;
 }

@@ -1,8 +1,8 @@
 import { ToastItem, type ToastType } from "@/components/atoms/ToastItem";
-import type { DemoToast } from "@/lib/placeholders";
+import type { Toast } from "@/types";
 
 interface ToastContainerProps {
-  toasts: DemoToast[];
+  toasts: Toast[];
 }
 
 export function ToastContainer({ toasts }: ToastContainerProps) {

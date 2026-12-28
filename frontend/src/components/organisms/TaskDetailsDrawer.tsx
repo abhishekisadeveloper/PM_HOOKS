@@ -3,10 +3,10 @@ import { Icon } from "@/components/atoms/Icon";
 import { StatusBadge } from "@/components/atoms/Badge";
 import { TaskDetailField } from "@/components/molecules/TaskDetailField";
 import { H2 } from "@/styles/Typography";
-import type { DemoTask } from "@/lib/placeholders";
+import type { Task } from "@/types";
 
 interface TaskDetailsDrawerProps {
-  task: DemoTask | null;
+  task: Task | null;
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;

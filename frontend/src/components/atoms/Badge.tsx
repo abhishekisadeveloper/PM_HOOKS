@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { TaskStatus } from "@/lib/placeholders";
+import type { TaskStatus } from "@/types";
 
 const STATUS_META: Record<
   TaskStatus,

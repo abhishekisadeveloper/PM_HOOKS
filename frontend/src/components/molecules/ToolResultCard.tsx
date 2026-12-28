@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Icon } from "@/components/atoms/Icon";
 import { Mono } from "@/styles/Typography";
-import type { DemoToolCall } from "@/lib/placeholders";
+import type { ToolCall } from "@/types";
 
-export function ToolResultCard({ tool }: { tool: DemoToolCall }) {
+export function ToolResultCard({ tool }: { tool: ToolCall }) {
   const [expanded, setExpanded] = useState(false);
 
   return (

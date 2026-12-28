@@ -1,6 +1,12 @@
 import { Icon } from "@/components/atoms/Icon";
 import { BodySm, TitleLg } from "@/styles/Typography";
-import { promptSuggestions } from "@/lib/placeholders";
+
+const promptSuggestions = [
+  "Show my pending tasks.",
+  "What needs attention?",
+  "Create a new task.",
+  "Summarize project progress.",
+];
 
 export function ChatEmptyState({
   onPromptClick,

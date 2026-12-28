@@ -3,10 +3,10 @@ import { Avatar } from "@/components/atoms/Avatar";
 import { BrandHeader } from "@/components/molecules/BrandHeader";
 import { ProjectNavItem } from "@/components/molecules/ProjectNavItem";
 import { SidebarNavLink } from "@/components/molecules/SidebarNavLink";
-import type { DemoProject } from "@/lib/placeholders";
+import type { Project } from "@/types";
 
 interface ProjectSidebarProps {
-  projects: DemoProject[];
+  projects: Project[];
   activeProjectId: string;
   collapsed: boolean;
   onCollapse: () => void;

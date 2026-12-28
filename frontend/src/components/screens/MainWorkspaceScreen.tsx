@@ -18,28 +18,24 @@ import { DeleteProjectDialog } from "@/components/organisms/DeleteProjectDialog"
 import { ToastContainer } from "@/components/organisms/ToastContainer";
 import type { TaskFilter } from "@/components/molecules/FilterTabs";
 import type { ViewMode } from "@/components/molecules/ViewToggle";
-import {
-  demoProjects,
-  demoTasksByProject,
-  demoChatsByProject,
-  type DemoMessage,
-  type DemoProject,
-  type DemoTask,
-  type DemoToast,
-} from "@/lib/placeholders";
+import type { Message, Project, Task, Toast } from "@/types";
+import { listProjects, listTasks, type ProjectResponse, type TaskResponse } from "@/api/client";
+import { ApiError } from "@/api/client";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
 
-/* UI-only local preview state. No API calls in this phase (roulbook.md §8). */
+/* Loads real projects and tasks from the FastAPI backend (roulbook.md §2).
+   Still inline in this screen — no custom data hook yet. */
 export function MainWorkspaceScreen() {
-  const [projects, setProjects] = useState<DemoProject[]>(() => structuredClone(demoProjects));
-  const [tasksByProject, setTasksByProject] = useState<Record<string, DemoTask[]>>(
-    () => structuredClone(demoTasksByProject),
-  );
-  const [chatsByProject, setChatsByProject] = useState<Record<string, DemoMessage[]>>(
-    () => structuredClone(demoChatsByProject),
-  );
-  const [activeProjectId, setActiveProjectId] = useState("proj-1");
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [tasksByProject, setTasksByProject] = useState<Record<string, Task[]>>({});
+  const [chatsByProject, setChatsByProject] = useState<Record<string, Message[]>>({});
+  const [activeProjectId, setActiveProjectId] = useState<string>("");
+
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectsError, setProjectsError] = useState<ApiError | null>(null);
+  const [tasksLoading, setTasksLoading] = useState(false);
+  const [tasksError, setTasksError] = useState<ApiError | null>(null);
 
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [viewMode, setViewMode] = useState<ViewMode>("list");
@@ -58,11 +54,11 @@ export function MainWorkspaceScreen() {
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [deleteProjectName, setDeleteProjectName] = useState<string | null>(null);
 
-  const [toasts, setToasts] = useState<DemoToast[]>([]);
+  const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
 
   const activeProject =
-    projects.find((p) => p.id === activeProjectId) ?? projects[0];
+    activeProjectId ? projects.find((p) => p.id === activeProjectId) : undefined;
   const tasks = tasksByProject[activeProjectId] ?? [];
   const chat = chatsByProject[activeProjectId] ?? [];
 
@@ -85,13 +81,127 @@ export function MainWorkspaceScreen() {
     ? tasks.find((t) => t.id === selectedTaskId) ?? null
     : null;
 
-  function showToast(message: string, type: DemoToast["type"] = "success") {
+  function mapProject(dto: ProjectResponse): Project {
+    return {
+      id: String(dto.id),
+      name: dto.name,
+      description: dto.description ?? "",
+      dotClass: "bg-primary",
+      icon: "folder",
+    };
+  }
+
+  function mapTask(dto: TaskResponse): Task {
+    return {
+      id: String(dto.id),
+      title: dto.title,
+      description: dto.description ?? "",
+      status: dto.status,
+      dueDate: dto.due_date ?? "",
+      createdAt: dto.created_at.slice(0, 10),
+    };
+  }
+
+  function showToast(message: string, type: Toast["type"] = "success") {
     const id = ++toastId.current;
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3200);
   }
+
+  function retryProjects() {
+    setProjectsLoading(true);
+    setProjectsError(null);
+    void listProjects()
+      .then((response) => {
+        setProjects(response.map(mapProject));
+        if (!activeProjectId && response.length > 0) {
+          setActiveProjectId(String(response[0].id));
+        }
+      })
+      .catch((err) => {
+        setProjectsError(err instanceof ApiError ? err : new ApiError("Failed to load projects", { code: "UNKNOWN" }));
+      })
+      .finally(() => setProjectsLoading(false));
+  }
+
+  function retryTasks() {
+    setTasksLoading(true);
+    setTasksError(null);
+    void listTasks(activeProjectId)
+      .then((response) => {
+        setTasksByProject((prev) => ({ ...prev, [activeProjectId]: response.items.map(mapTask) }));
+      })
+      .catch((err) => {
+        setTasksError(err instanceof ApiError ? err : new ApiError("Failed to load tasks", { code: "UNKNOWN" }));
+      })
+      .finally(() => setTasksLoading(false));
+  }
+
+  /* Mount: load the real projects list. Auto-select the first project so the
+     workspace isn't blank when there's data already. */
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadProjects() {
+      setProjectsLoading(true);
+      setProjectsError(null);
+      try {
+        const response = await listProjects();
+        if (cancelled) return;
+        setProjects(response.map(mapProject));
+        if (!activeProjectId && response.length > 0) {
+          setActiveProjectId(String(response[0].id));
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setProjectsError(err instanceof ApiError ? err : new ApiError("Failed to load projects", { code: "UNKNOWN" }));
+      } finally {
+        if (!cancelled) setProjectsLoading(false);
+      }
+    }
+
+    loadProjects();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /* Whenever the active project changes, load that project's tasks.
+     Skips local-only (non-numeric) IDs since creation isn't wired yet.
+     Cancellation flag stops a slow previous fetch from clobbering newer data
+     when the user switches projects quickly. */
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadTasks() {
+      // Only numeric IDs come from the backend; skip demo/local IDs.
+      if (!/^\d+$/.test(activeProjectId)) {
+        setTasksLoading(false);
+        setTasksError(null);
+        return;
+      }
+
+      setTasksLoading(true);
+      setTasksError(null);
+      try {
+        const response = await listTasks(activeProjectId);
+        if (cancelled) return;
+        setTasksByProject((prev) => ({ ...prev, [activeProjectId]: response.items.map(mapTask) }));
+      } catch (err) {
+        if (cancelled) return;
+        setTasksError(err instanceof ApiError ? err : new ApiError("Failed to load tasks", { code: "UNKNOWN" }));
+      } finally {
+        if (!cancelled) setTasksLoading(false);
+      }
+    }
+
+    loadTasks();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId]);
 
   function handleSelectProject(id: string) {
     const project = projects.find((p) => p.id === id);
@@ -120,7 +230,7 @@ export function MainWorkspaceScreen() {
       }));
       showToast("Task updated successfully.");
     } else {
-      const newTask: DemoTask = {
+      const newTask: Task = {
         id: `t-${Date.now()}`,
         title: value.title,
         description: value.description,
@@ -180,7 +290,7 @@ export function MainWorkspaceScreen() {
   }
 
   function handleConfirmDeleteProject() {
-    if (projects.length <= 1) {
+    if (!activeProjectId || projects.length <= 1) {
       showToast("At least one project must remain.", "warning");
       setDeleteProjectName(null);
       return;
@@ -191,7 +301,8 @@ export function MainWorkspaceScreen() {
       delete next[activeProjectId];
       return next;
     });
-    setActiveProjectId(projects.find((p) => p.id !== activeProjectId)!.id);
+    const remaining = projects.find((p) => p.id !== activeProjectId);
+    setActiveProjectId(remaining?.id ?? "");
     setDeleteProjectName(null);
     showToast("Project deleted.");
   }
@@ -204,7 +315,7 @@ export function MainWorkspaceScreen() {
     const inProgressCount = allTasks.filter((t) => t.status === "in_progress").length;
     const completedCount = allTasks.filter((t) => t.status === "completed").length;
 
-    const nextMessages: DemoMessage[] = [
+    const nextMessages: Message[] = [
       { role: "user", text: trimmed },
       {
         role: "assistant",
@@ -313,6 +424,30 @@ export function MainWorkspaceScreen() {
 
   return (
     <div className="min-h-screen flex bg-surface-app">
+      {/* Projects loading / error banner */}
+      {projectsLoading ? (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-surface">
+          <div className="flex flex-col items-center gap-pm-sm text-on-surface">
+            <p className="text-body">Loading projects…</p>
+          </div>
+        </div>
+      ) : projectsError ? (
+        <div className="absolute inset-0 z-50 flex items-center justify-center p-pm-lg bg-surface text-on-surface text-center">
+          <div className="flex flex-col items-center gap-pm-md max-w-sm">
+            <p className="text-body">{projectsError.message}</p>
+            <Button variant="ghost" onClick={retryProjects}>Retry</Button>
+          </div>
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-surface text-on-surface text-center p-pm-lg">
+          <p className="text-body">No projects yet.</p>
+          <Button variant="primary" onClick={() => {
+            setEditingProjectId(null);
+            setProjectModalOpen(true);
+          }}>New project</Button>
+        </div>
+      ) : null}
+
       {/* Desktop / tablet sidebar */}
       <ProjectSidebar
         projects={projects}
@@ -370,17 +505,19 @@ export function MainWorkspaceScreen() {
         </div>
 
         {/* Desktop project header */}
-        <div className="hidden lg:block">
-          <ProjectHeader
-            project={activeProject}
-            onEdit={() => {
-              setEditingProjectId(activeProject.id);
-              setProjectModalOpen(true);
-            }}
-            onDelete={() => setDeleteProjectName(activeProject.name)}
-            onToggleAssistant={() => setAssistantOpen((prev) => !prev)}
-          />
-        </div>
+        {activeProject && (
+          <div className="hidden lg:block">
+            <ProjectHeader
+              project={activeProject}
+              onEdit={() => {
+                setEditingProjectId(activeProject.id);
+                setProjectModalOpen(true);
+              }}
+              onDelete={() => setDeleteProjectName(activeProject.name)}
+              onToggleAssistant={() => setAssistantOpen((prev) => !prev)}
+            />
+          </div>
+        )}
 
         <div className={mobileTab === "tasks" ? "flex-1 flex flex-col" : "hidden lg:flex lg:flex-1 lg:flex-col"}>
           <ProjectStatsBar tasks={tasks} />
@@ -399,7 +536,16 @@ export function MainWorkspaceScreen() {
           />
 
           <div className="flex-1 p-pm-lg overflow-y-auto">
-            {viewMode === "list" ? (
+            {tasksLoading ? (
+              <div className="flex flex-col items-center justify-center h-full text-on-surface-subtle">
+                <p className="text-body">Loading tasks…</p>
+              </div>
+            ) : tasksError ? (
+              <div className="flex flex-col items-center justify-center h-full gap-pm-md text-center p-pm-lg">
+                <p className="text-body">{tasksError.message}</p>
+                <Button variant="ghost" onClick={retryTasks}>Retry</Button>
+              </div>
+            ) : viewMode === "list" ? (
               <TaskListView
                 tasks={pageTasks}
                 onOpenTask={(task) => setSelectedTaskId(task.id)}

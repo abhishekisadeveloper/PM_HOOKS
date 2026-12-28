@@ -3,7 +3,7 @@ import { Button } from "@/components/atoms/Button";
 import { SelectInput, TextArea, TextInput } from "@/components/atoms/FormControls";
 import { FormField } from "@/components/molecules/FormField";
 import { TitleLg } from "@/styles/Typography";
-import type { DemoTask, TaskStatus } from "@/lib/placeholders";
+import type { Task, TaskStatus } from "@/types";
 
 export interface TaskFormValue {
   title: string;
@@ -14,7 +14,7 @@ export interface TaskFormValue {
 
 interface TaskFormModalProps {
   open: boolean;
-  task: DemoTask | null;
+  task: Task | null;
   onClose: () => void;
   onSubmit: (value: TaskFormValue) => void;
 }

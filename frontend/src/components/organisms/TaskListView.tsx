@@ -1,12 +1,12 @@
 import { Icon } from "@/components/atoms/Icon";
 import { TaskRow } from "@/components/molecules/TaskRow";
 import { TitleMd, BodySm } from "@/styles/Typography";
-import type { DemoTask } from "@/lib/placeholders";
+import type { Task } from "@/types";
 
 interface TaskListViewProps {
-  tasks: DemoTask[];
-  onOpenTask: (task: DemoTask) => void;
-  onEditTask: (task: DemoTask) => void;
+  tasks: Task[];
+  onOpenTask: (task: Task) => void;
+  onEditTask: (task: Task) => void;
 }
 
 export function TaskListView({ tasks, onOpenTask, onEditTask }: TaskListViewProps) {

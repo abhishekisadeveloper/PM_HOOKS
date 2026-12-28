@@ -1,9 +1,9 @@
 import { ProjectStat } from "@/components/molecules/ProjectStat";
 import { ProgressBar } from "@/components/atoms/ProgressBar";
-import type { DemoTask } from "@/lib/placeholders";
+import type { Task } from "@/types";
 
 interface ProjectStatsBarProps {
-  tasks: DemoTask[];
+  tasks: Task[];
 }
 
 export function ProjectStatsBar({ tasks }: ProjectStatsBarProps) {

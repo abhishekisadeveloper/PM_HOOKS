@@ -1,9 +1,9 @@
 import { BoardColumn } from "@/components/molecules/BoardColumn";
-import type { DemoTask, TaskStatus } from "@/lib/placeholders";
+import type { Task, TaskStatus } from "@/types";
 
 interface TaskBoardViewProps {
-  tasks: DemoTask[];
-  onOpenTask: (task: DemoTask) => void;
+  tasks: Task[];
+  onOpenTask: (task: Task) => void;
 }
 
 const COLUMNS: { status: TaskStatus; title: string }[] = [

@@ -5,11 +5,11 @@ import { ConfirmationCard } from "@/components/molecules/ConfirmationCard";
 import { ChatEmptyState } from "@/components/molecules/ChatEmptyState";
 import { ChatComposer } from "@/components/molecules/ChatComposer";
 import { TitleMd } from "@/styles/Typography";
-import type { DemoMessage } from "@/lib/placeholders";
+import type { Message } from "@/types";
 
 interface AssistantPanelProps {
   projectName: string;
-  messages: DemoMessage[];
+  messages: Message[];
   onSend: (text: string) => void;
   onClear: () => void;
   onClose: () => void;

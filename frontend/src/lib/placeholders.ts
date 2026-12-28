@@ -91,7 +91,7 @@ export const demoProjects: DemoProject[] = [
 ];
 
 export const demoTasksByProject: Record<string, DemoTask[]> = {
-  "proj-1": [
+  10: [
     { id: "t-101", title: "Audit Core Web Vitals on landing routes", description: "Measure LCP, CLS, and INP across desktop and mobile viewports before asset refactor.", status: "completed", dueDate: "2026-12-22", createdAt: "2026-12-10" },
     { id: "t-102", title: "Implement responsive navigation shell", description: "Ensure sidebar collapses cleanly at 1024px and switches to drawer below 768px.", status: "in_progress", dueDate: "2026-12-28", createdAt: "2026-12-14" },
     { id: "t-103", title: "Optimize hero typography and spacing scale", description: "Align page headings to 24-26px Inter with 1.5 body line-height.", status: "in_progress", dueDate: "2026-12-29", createdAt: "2026-12-16" },

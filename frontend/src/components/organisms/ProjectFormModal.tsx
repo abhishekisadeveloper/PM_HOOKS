@@ -3,7 +3,7 @@ import { Button } from "@/components/atoms/Button";
 import { TextArea, TextInput } from "@/components/atoms/FormControls";
 import { FormField } from "@/components/molecules/FormField";
 import { TitleLg } from "@/styles/Typography";
-import type { DemoProject } from "@/lib/placeholders";
+import type { Project } from "@/types";
 
 export interface ProjectFormValue {
   name: string;
@@ -12,7 +12,7 @@ export interface ProjectFormValue {
 
 interface ProjectFormModalProps {
   open: boolean;
-  project: DemoProject | null;
+  project: Project | null;
   onClose: () => void;
   onSubmit: (value: ProjectFormValue) => void;
 }

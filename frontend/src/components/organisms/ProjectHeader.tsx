@@ -2,10 +2,10 @@ import { Button } from "@/components/atoms/Button";
 import { ActiveProjectBadge } from "@/components/atoms/Badge";
 import { Icon, type IconName } from "@/components/atoms/Icon";
 import { H2, BodySm } from "@/styles/Typography";
-import type { DemoProject } from "@/lib/placeholders";
+import type { Project } from "@/types";
 
 interface ProjectHeaderProps {
-  project: DemoProject;
+  project: Project;
   onEdit: () => void;
   onDelete: () => void;
   onToggleAssistant: () => void;
