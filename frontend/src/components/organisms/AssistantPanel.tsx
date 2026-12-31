@@ -15,6 +15,7 @@ interface AssistantPanelProps {
   onClose: () => void;
   onConfirmAction: (messageIndex: number) => void;
   onRejectAction: (messageIndex: number) => void;
+  sending?: boolean;
   resizeHandle?: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
@@ -28,6 +29,7 @@ export function AssistantPanel({
   onClose,
   onConfirmAction,
   onRejectAction,
+  sending = false,
   resizeHandle,
   className = "hidden lg:flex w-[var(--ds-layout-assistant)] shrink-0 min-h-screen bg-surface flex-col",
   style,
@@ -98,7 +100,7 @@ export function AssistantPanel({
           )}
         </div>
 
-        <ChatComposer onSubmit={onSend} />
+        <ChatComposer onSubmit={onSend} sending={sending} />
       </aside>
     </>
   );

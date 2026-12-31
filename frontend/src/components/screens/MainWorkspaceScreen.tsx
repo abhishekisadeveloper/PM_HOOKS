@@ -12,23 +12,41 @@ import { TaskListView } from "@/components/organisms/TaskListView";
 import { TaskBoardView } from "@/components/organisms/TaskBoardView";
 import { AssistantPanel } from "@/components/organisms/AssistantPanel";
 import { TaskDetailsDrawer } from "@/components/organisms/TaskDetailsDrawer";
-import { TaskFormModal, type TaskFormValue } from "@/components/organisms/TaskFormModal";
-import { ProjectFormModal, type ProjectFormValue } from "@/components/organisms/ProjectFormModal";
+import {
+  TaskFormModal,
+  type TaskFormValue,
+} from "@/components/organisms/TaskFormModal";
+import {
+  ProjectFormModal,
+  type ProjectFormValue,
+} from "@/components/organisms/ProjectFormModal";
 import { DeleteProjectDialog } from "@/components/organisms/DeleteProjectDialog";
 import { ToastContainer } from "@/components/organisms/ToastContainer";
 import type { TaskFilter } from "@/components/molecules/FilterTabs";
 import type { ViewMode } from "@/components/molecules/ViewToggle";
-import type { Message, Project, Task, Toast } from "@/types";
+import type {
+  Message,
+  PendingAction,
+  Project,
+  Task,
+  Toast,
+  ToolCall,
+} from "@/types";
 import {
   ApiError,
+  confirmAction,
   createProject,
   createTask,
   deleteProject,
   deleteTask,
   listProjects,
   listTasks,
+  rejectAction,
+  sendChatMessage,
   updateProject,
   updateTask,
+  type ChatMessageResponse,
+  type PendingActionResponse,
   type ProjectResponse,
   type TaskResponse,
 } from "@/api/client";
@@ -39,14 +57,19 @@ const PAGE_SIZE = 10;
    Still inline in this screen — no custom data hook yet. */
 export function MainWorkspaceScreen() {
   const [projects, setProjects] = useState<Project[]>([]);
-  const [tasksByProject, setTasksByProject] = useState<Record<string, Task[]>>({});
-  const [chatsByProject, setChatsByProject] = useState<Record<string, Message[]>>({});
+  const [tasksByProject, setTasksByProject] = useState<Record<string, Task[]>>(
+    {},
+  );
+  const [chatsByProject, setChatsByProject] = useState<
+    Record<string, Message[]>
+  >({});
   const [activeProjectId, setActiveProjectId] = useState<string>("");
 
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState<ApiError | null>(null);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [tasksError, setTasksError] = useState<ApiError | null>(null);
+  const [sending, setSending] = useState(false);
 
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [viewMode, setViewMode] = useState<ViewMode>("list");
@@ -63,13 +86,16 @@ export function MainWorkspaceScreen() {
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
-  const [deleteProjectName, setDeleteProjectName] = useState<string | null>(null);
+  const [deleteProjectName, setDeleteProjectName] = useState<string | null>(
+    null,
+  );
 
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
 
-  const activeProject =
-    activeProjectId ? projects.find((p) => p.id === activeProjectId) : undefined;
+  const activeProject = activeProjectId
+    ? projects.find((p) => p.id === activeProjectId)
+    : undefined;
   const tasks = tasksByProject[activeProjectId] ?? [];
   const chat = chatsByProject[activeProjectId] ?? [];
 
@@ -83,13 +109,13 @@ export function MainWorkspaceScreen() {
   const pageTasks = filteredTasks.slice(start, start + PAGE_SIZE);
 
   const editingTask = editingTaskId
-    ? tasks.find((t) => t.id === editingTaskId) ?? null
+    ? (tasks.find((t) => t.id === editingTaskId) ?? null)
     : null;
   const editingProject = editingProjectId
-    ? projects.find((p) => p.id === editingProjectId) ?? null
+    ? (projects.find((p) => p.id === editingProjectId) ?? null)
     : null;
   const selectedTask = selectedTaskId
-    ? tasks.find((t) => t.id === selectedTaskId) ?? null
+    ? (tasks.find((t) => t.id === selectedTaskId) ?? null)
     : null;
 
   function mapProject(dto: ProjectResponse): Project {
@@ -113,6 +139,68 @@ export function MainWorkspaceScreen() {
     };
   }
 
+  function mapToolResult(dto: ChatMessageResponse): ToolCall | undefined {
+    if (!dto.tool_name || !dto.tool_result) return undefined;
+
+    const summary =
+      dto.tool_name === "create_task"
+        ? `Created task "${dto.tool_result.title ?? dto.tool_result.name ?? "task"}"`
+        : dto.tool_name === "delete_task"
+          ? `Deleted task ${dto.tool_result.task_id ?? dto.tool_result.id}`
+          : dto.tool_name === "delete_project"
+            ? "Deleted this project and all its tasks"
+            : `Ran ${dto.tool_name}`;
+
+    const result =
+      dto.tool_result.results
+        ? JSON.stringify({ results: dto.tool_result.results }, null, 2)
+        : JSON.stringify(
+            {
+              arguments: dto.tool_result.arguments ?? null,
+              result: dto.tool_result.result ?? null,
+            },
+            null,
+            2,
+          );
+
+    return {
+      name: dto.tool_name,
+      summary,
+      status: dto.success ? "success" : "error",
+      args: JSON.stringify(dto.tool_result.arguments ?? null, null, 2),
+      result,
+    };
+  }
+
+  function mapPendingAction(dto: PendingActionResponse): PendingAction {
+    const expiresAt = new Date(dto.expires_at).getTime();
+    const now = Date.now();
+    const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+
+    return {
+      id: dto.id,
+      title: dto.summary,
+      description: `${dto.tool_name} requires your confirmation before it runs.`,
+      targetTaskId: undefined,
+      status: "pending",
+      secondsLeft,
+    };
+  }
+
+  function mapChatMessage(dto: ChatMessageResponse): Message {
+    const message: Message = { role: "assistant", text: dto.response ?? "" };
+
+    if (dto.tool_name || dto.tool_result) {
+      message.tool = mapToolResult(dto);
+    }
+
+    if (dto.pending_action) {
+      message.pendingAction = mapPendingAction(dto.pending_action);
+    }
+
+    return message;
+  }
+
   function showToast(message: string, type: Toast["type"] = "success") {
     const id = ++toastId.current;
     setToasts((prev) => [...prev, { id, message, type }]);
@@ -132,7 +220,11 @@ export function MainWorkspaceScreen() {
         }
       })
       .catch((err) => {
-        setProjectsError(err instanceof ApiError ? err : new ApiError("Failed to load projects", { code: "UNKNOWN" }));
+        setProjectsError(
+          err instanceof ApiError
+            ? err
+            : new ApiError("Failed to load projects", { code: "UNKNOWN" }),
+        );
       })
       .finally(() => setProjectsLoading(false));
   }
@@ -142,10 +234,17 @@ export function MainWorkspaceScreen() {
     setTasksError(null);
     void listTasks(activeProjectId)
       .then((response) => {
-        setTasksByProject((prev) => ({ ...prev, [activeProjectId]: response.items.map(mapTask) }));
+        setTasksByProject((prev) => ({
+          ...prev,
+          [activeProjectId]: response.items.map(mapTask),
+        }));
       })
       .catch((err) => {
-        setTasksError(err instanceof ApiError ? err : new ApiError("Failed to load tasks", { code: "UNKNOWN" }));
+        setTasksError(
+          err instanceof ApiError
+            ? err
+            : new ApiError("Failed to load tasks", { code: "UNKNOWN" }),
+        );
       })
       .finally(() => setTasksLoading(false));
   }
@@ -162,11 +261,16 @@ export function MainWorkspaceScreen() {
       if (!activeProjectId && response.length > 0) {
         setActiveProjectId(String(response[0].id));
       } else if (activeProjectId && /^\d+$/.test(activeProjectId)) {
-        const taskResponse = await listTasks(activeProjectId);
-        setTasksByProject((prev) => ({
-          ...prev,
-          [activeProjectId]: taskResponse.items.map(mapTask),
-        }));
+        try {
+          const taskResponse = await listTasks(activeProjectId);
+          setTasksByProject((prev) => ({
+            ...prev,
+            [activeProjectId]: taskResponse.items.map(mapTask),
+          }));
+        } catch {
+          // Active project was deleted server-side; show empty state instead.
+          setTasksByProject((prev) => ({ ...prev, [activeProjectId]: [] }));
+        }
       }
     } catch (err) {
       showToast(
@@ -196,7 +300,11 @@ export function MainWorkspaceScreen() {
         }
       } catch (err) {
         if (cancelled) return;
-        setProjectsError(err instanceof ApiError ? err : new ApiError("Failed to load projects", { code: "UNKNOWN" }));
+        setProjectsError(
+          err instanceof ApiError
+            ? err
+            : new ApiError("Failed to load projects", { code: "UNKNOWN" }),
+        );
       } finally {
         if (!cancelled) setProjectsLoading(false);
       }
@@ -228,10 +336,17 @@ export function MainWorkspaceScreen() {
       try {
         const response = await listTasks(activeProjectId);
         if (cancelled) return;
-        setTasksByProject((prev) => ({ ...prev, [activeProjectId]: response.items.map(mapTask) }));
+        setTasksByProject((prev) => ({
+          ...prev,
+          [activeProjectId]: response.items.map(mapTask),
+        }));
       } catch (err) {
         if (cancelled) return;
-        setTasksError(err instanceof ApiError ? err : new ApiError("Failed to load tasks", { code: "UNKNOWN" }));
+        setTasksError(
+          err instanceof ApiError
+            ? err
+            : new ApiError("Failed to load tasks", { code: "UNKNOWN" }),
+        );
       } finally {
         if (!cancelled) setTasksLoading(false);
       }
@@ -249,7 +364,11 @@ export function MainWorkspaceScreen() {
     setPage(1);
     setFilter("all");
     setChatsByProject((prev) => ({ ...prev, [id]: [] }));
-    if (project) showToast(`Switched to ${project.name} (chat cleared for new scope)`, "info");
+    if (project)
+      showToast(
+        `Switched to ${project.name} (chat cleared for new scope)`,
+        "info",
+      );
   }
 
   async function handleTaskSubmit(value: TaskFormValue) {
@@ -286,7 +405,8 @@ export function MainWorkspaceScreen() {
   }
 
   async function handleDeleteSelectedTask() {
-    if (!activeProjectId || !selectedTaskId || !/^\d+$/.test(selectedTaskId)) return;
+    if (!activeProjectId || !selectedTaskId || !/^\d+$/.test(selectedTaskId))
+      return;
 
     try {
       await deleteTask(activeProjectId, selectedTaskId);
@@ -347,60 +467,129 @@ export function MainWorkspaceScreen() {
     }
   }
 
-  function handleSendMessage(text: string) {
+  async function handleSendMessage(text: string) {
     const trimmed = text.trim();
     if (!trimmed) return;
-    const allTasks = tasksByProject[activeProjectId] ?? [];
-    const pendingCount = allTasks.filter((t) => t.status === "pending").length;
-    const inProgressCount = allTasks.filter((t) => t.status === "in_progress").length;
-    const completedCount = allTasks.filter((t) => t.status === "completed").length;
+    if (!activeProjectId || !/^\d+$/.test(activeProjectId)) {
+      showToast("Select a real project before chatting.", "warning");
+      return;
+    }
 
-    const nextMessages: Message[] = [
-      { role: "user", text: trimmed },
-      {
-        role: "assistant",
-        text: `Here is the current status for this project: ${pendingCount} pending, ${inProgressCount} in progress, and ${completedCount} completed tasks.`,
-        tool: {
-          name: "list_tasks",
-          summary: "Inspected project tasks",
-          status: "success",
-          args: `{ "project_id": "${activeProjectId}" }`,
-          result: `{ "total": ${allTasks.length}, "pending": ${pendingCount}, "in_progress": ${inProgressCount}, "completed": ${completedCount} }`,
-        },
-      },
-    ];
-    setChatsByProject((prev) => ({
-      ...prev,
-      [activeProjectId]: [...(prev[activeProjectId] ?? []), ...nextMessages],
-    }));
+    setSending(true);
+    try {
+      const userMessage: Message = { role: "user", text: trimmed };
+
+      setChatsByProject((prev) => ({
+        ...prev,
+        [activeProjectId]: [...(prev[activeProjectId] ?? []), userMessage],
+      }));
+
+      const dto = await sendChatMessage(Number(activeProjectId), trimmed);
+      const assistantMessage = mapChatMessage(dto);
+
+      setChatsByProject((prev) => ({
+        ...prev,
+        [activeProjectId]: [
+          ...(prev[activeProjectId] ?? []),
+          assistantMessage,
+        ],
+      }));
+
+      // Keep tasks/sidebar in sync whenever the assistant ran a tool.
+      if (dto.tool_name || dto.tool_result) {
+        await refreshAll();
+      }
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Failed to send message.",
+        "error",
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
-  function handleResolveAction(index: number, decision: "confirm" | "reject") {
+  async function handleResolveAction(index: number, decision: "confirm" | "reject") {
     const message = chat[index];
     const action = message?.pendingAction;
     if (!action || action.status !== "pending") return;
 
-    setChatsByProject((prev) => ({
-      ...prev,
-      [activeProjectId]: (prev[activeProjectId] ?? []).map((msg, idx) =>
-        idx === index && msg.pendingAction
-          ? { ...msg, pendingAction: { ...msg.pendingAction, status: decision === "confirm" ? "executed" : "rejected" } }
-          : msg,
-      ),
-    }));
+    try {
+      const response = decision === "confirm"
+        ? await confirmAction(action.id, activeProjectId)
+        : await rejectAction(action.id, activeProjectId);
 
-    if (decision === "confirm") {
-      if (action.targetTaskId) {
-        setTasksByProject((prev) => ({
+      setChatsByProject((prev) => {
+        const list = prev[activeProjectId];
+        if (!list) return prev;
+        return {
           ...prev,
-          [activeProjectId]: (prev[activeProjectId] ?? []).filter(
-            (t) => t.id !== action.targetTaskId,
+          [activeProjectId]: list.map((msg, idx) =>
+            idx === index
+              ? {
+                  ...msg,
+                  pendingAction: response.pending_action
+                    ? mapPendingAction(response.pending_action)
+                    : { ...msg.pendingAction!, status: "executed", secondsLeft: 0 },
+                }
+              : msg,
           ),
-        }));
+        };
+      });
+
+      const assistantText = response.response;
+      if (assistantText) {
+        setChatsByProject((prev) => {
+          const list = prev[activeProjectId];
+          if (!list) return prev;
+          return {
+            ...prev,
+            [activeProjectId]: [
+              ...list,
+              { role: "assistant", text: assistantText },
+            ],
+          };
+        });
       }
-      showToast("Action confirmed and task deleted.");
-    } else {
-      showToast("Action rejected. No changes made.", "info");
+
+      await refreshAll();
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        (err.code === "PENDING_ACTION_EXPIRED" ||
+          err.code === "PENDING_ACTION_NOT_PENDING" ||
+          err.code === "ACTION_TARGET_GONE")
+      ) {
+        setChatsByProject((prev) => {
+          const list = prev[activeProjectId];
+          if (!list) return prev;
+          return {
+            ...prev,
+            [activeProjectId]: list.map((msg, idx) =>
+              idx === index && msg.pendingAction
+                ? {
+                    ...msg,
+                    pendingAction: {
+                      ...msg.pendingAction,
+                      status:
+                        err.code === "PENDING_ACTION_EXPIRED"
+                          ? "expired"
+                          : "failed",
+                      secondsLeft: 0,
+                      error: err.message,
+                    },
+                  }
+                : msg,
+            ),
+          };
+        });
+        showToast(err.message, "error");
+      } else {
+        showToast(
+          err instanceof ApiError ? err.message : "Failed to resolve action.",
+          "error",
+        );
+      }
     }
   }
 
@@ -415,8 +604,16 @@ export function MainWorkspaceScreen() {
         return {
           ...prev,
           [activeProjectId]: list.map((m) =>
-            m.pendingAction && m.pendingAction.status === "pending" && m.pendingAction.secondsLeft > 0
-              ? { ...m, pendingAction: { ...m.pendingAction, secondsLeft: m.pendingAction.secondsLeft - 1 } }
+            m.pendingAction &&
+            m.pendingAction.status === "pending" &&
+            m.pendingAction.secondsLeft > 0
+              ? {
+                  ...m,
+                  pendingAction: {
+                    ...m.pendingAction,
+                    secondsLeft: m.pendingAction.secondsLeft - 1,
+                  },
+                }
               : m,
           ),
         };
@@ -430,9 +627,15 @@ export function MainWorkspaceScreen() {
     if (!resizing) return;
     function onMove(e: MouseEvent) {
       const root = getComputedStyle(document.documentElement);
-      const min = parseFloat(root.getPropertyValue("--ds-layout-assistant-min"));
-      const max = parseFloat(root.getPropertyValue("--ds-layout-assistant-max"));
-      setAssistantWidth(Math.min(max, Math.max(min, window.innerWidth - e.clientX)));
+      const min = parseFloat(
+        root.getPropertyValue("--ds-layout-assistant-min"),
+      );
+      const max = parseFloat(
+        root.getPropertyValue("--ds-layout-assistant-max"),
+      );
+      setAssistantWidth(
+        Math.min(max, Math.max(min, window.innerWidth - e.clientX)),
+      );
     }
     function onUp() {
       setResizing(false);
@@ -445,7 +648,12 @@ export function MainWorkspaceScreen() {
     };
   }, [resizing]);
 
-  const assistantNode = (className?: string, style?: React.CSSProperties, handle?: React.ReactNode) => (
+  const assistantNode = (
+    className?: string,
+    style?: React.CSSProperties,
+    handle?: React.ReactNode,
+    sending?: boolean,
+  ) => (
     <AssistantPanel
       projectName={activeProject?.name ?? ""}
       messages={chat}
@@ -456,6 +664,7 @@ export function MainWorkspaceScreen() {
       onClose={() => setAssistantOpen(false)}
       onConfirmAction={(idx) => handleResolveAction(idx, "confirm")}
       onRejectAction={(idx) => handleResolveAction(idx, "reject")}
+      sending={sending}
       className={className}
       style={style}
       resizeHandle={handle}
@@ -475,16 +684,23 @@ export function MainWorkspaceScreen() {
         <div className="absolute inset-0 z-50 flex items-center justify-center p-pm-lg bg-surface text-on-surface text-center">
           <div className="flex flex-col items-center gap-pm-md max-w-sm">
             <p className="text-body">{projectsError.message}</p>
-            <Button variant="ghost" onClick={retryProjects}>Retry</Button>
+            <Button variant="ghost" onClick={retryProjects}>
+              Retry
+            </Button>
           </div>
         </div>
       ) : projects.length === 0 ? (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-surface text-on-surface text-center p-pm-lg">
           <p className="text-body">No projects yet.</p>
-          <Button variant="primary" onClick={() => {
-            setEditingProjectId(null);
-            setProjectModalOpen(true);
-          }}>New project</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setEditingProjectId(null);
+              setProjectModalOpen(true);
+            }}
+          >
+            New project
+          </Button>
         </div>
       ) : null}
 
@@ -559,7 +775,13 @@ export function MainWorkspaceScreen() {
           </div>
         )}
 
-        <div className={mobileTab === "tasks" ? "flex-1 flex flex-col" : "hidden lg:flex lg:flex-1 lg:flex-col"}>
+        <div
+          className={
+            mobileTab === "tasks"
+              ? "flex-1 flex flex-col"
+              : "hidden lg:flex lg:flex-1 lg:flex-col"
+          }
+        >
           <ProjectStatsBar tasks={tasks} />
           <TaskToolbar
             filter={filter}
@@ -583,7 +805,9 @@ export function MainWorkspaceScreen() {
             ) : tasksError ? (
               <div className="flex flex-col items-center justify-center h-full gap-pm-md text-center p-pm-lg">
                 <p className="text-body">{tasksError.message}</p>
-                <Button variant="ghost" onClick={retryTasks}>Retry</Button>
+                <Button variant="ghost" onClick={retryTasks}>
+                  Retry
+                </Button>
               </div>
             ) : viewMode === "list" ? (
               <TaskListView
@@ -626,11 +850,12 @@ export function MainWorkspaceScreen() {
             onMouseDown={() => setResizing(true)}
             className="hidden lg:block w-1 bg-outline hover:bg-primary cursor-col-resize shrink-0 transition-colors duration-state-change ease-state-change"
           />,
+          sending
         )}
 
       {/* Mobile assistant pane */}
       {mobileTab === "chat" &&
-        assistantNode("flex lg:hidden w-full min-h-screen bg-surface flex-col")}
+        assistantNode("flex lg:hidden w-full min-h-screen bg-surface flex-col", undefined, undefined, sending)}
 
       <TaskDetailsDrawer
         task={selectedTask}

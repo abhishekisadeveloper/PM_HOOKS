@@ -52,3 +52,38 @@ export interface UpdateTaskRequest {
   status?: TaskStatus;
   due_date?: string | null;
 }
+
+/* Chat request/response bodies — mirror the Pydantic schemas on the backend. */
+
+export interface ChatMessageRequest {
+  message: string;
+  project_id: number;
+}
+
+export interface PendingActionResponse {
+  id: string;
+  tool_name: string;
+  status: string;
+  project_id: number;
+  summary: string;
+  expires_at: string; // ISO-8601 datetime
+}
+
+export interface ChatMessageResponse {
+  success: boolean;
+  response: string | null;
+  tool_name: string | null;
+  tool_result: Record<string, unknown> | null;
+  pending_action: PendingActionResponse | null;
+}
+
+export interface ChatErrorDetail {
+  code: string;
+  message: string;
+}
+
+export interface ChatErrorResponse {
+  success: false;
+  error: ChatErrorDetail;
+  details: Array<Record<string, unknown>> | null;
+}

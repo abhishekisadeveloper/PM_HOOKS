@@ -3,9 +3,10 @@ import { Icon } from "@/components/atoms/Icon";
 
 interface ChatComposerProps {
   onSubmit: (text: string) => void;
+  sending?: boolean;
 }
 
-export function ChatComposer({ onSubmit }: ChatComposerProps) {
+export function ChatComposer({ onSubmit, sending = false }: ChatComposerProps) {
   const [value, setValue] = useState("");
 
   function handleSubmit(e?: FormEvent) {
@@ -49,10 +50,10 @@ export function ChatComposer({ onSubmit }: ChatComposerProps) {
           </div>
           <button
             type="submit"
-            disabled={!value.trim()}
+            disabled={!value.trim() || sending}
             className="inline-flex items-center gap-pm-xs h-[var(--ds-control-tab)] px-pm-md rounded-default bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-40 transition-colors duration-state-change ease-state-change text-label-md"
           >
-            <span>Send</span>
+            <span>{sending ? "Sending…" : "Send"}</span>
             <Icon name="arrow_up" size={16} />
           </button>
         </div>

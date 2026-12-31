@@ -2,8 +2,11 @@
    No Axios — just typed fetch + a typed ApiError. */
 
 import type {
+  ChatMessageResponse,
+  ChatMessageRequest,
   CreateProjectRequest,
   CreateTaskRequest,
+  PendingActionResponse,
   ProjectResponse,
   TaskListResponse,
   TaskResponse,
@@ -76,6 +79,12 @@ async function request<T>(input: RequestInfo | URL, init?: RequestInit): Promise
 }
 
 export type { ProjectResponse, TaskResponse, TaskListResponse };
+
+export type {
+  ChatMessageResponse,
+  PendingActionResponse,
+  ChatMessageRequest,
+};
 
 /** GET /api/projects/ → list of projects */
 export function listProjects(): Promise<ProjectResponse[]> {
@@ -155,5 +164,47 @@ export function deleteTask(
   return request<void>(
     apiUrl(`/api/projects/${projectId}/tasks/${taskId}`),
     { method: "DELETE" },
+  );
+}
+
+/* ---- Chat ---- */
+
+/** POST /api/chat/messages → send user message to assistant */
+export function sendChatMessage(
+  projectId: number | string,
+  message: string,
+): Promise<ChatMessageResponse> {
+  const body: ChatMessageRequest = { message, project_id: Number(projectId) };
+  return request<ChatMessageResponse>(apiUrl("/api/chat/messages"), {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** POST /api/chat/actions/{id}/confirm → confirm pending action */
+export function confirmAction(
+  actionId: string,
+  projectId: number | string,
+): Promise<ChatMessageResponse> {
+  return request<ChatMessageResponse>(
+    apiUrl(`/api/chat/actions/${actionId}/confirm`),
+    {
+      method: "POST",
+      body: JSON.stringify({ project_id: Number(projectId) }),
+    },
+  );
+}
+
+/** POST /api/chat/actions/{id}/reject → reject pending action */
+export function rejectAction(
+  actionId: string,
+  projectId: number | string,
+): Promise<ChatMessageResponse> {
+  return request<ChatMessageResponse>(
+    apiUrl(`/api/chat/actions/${actionId}/reject`),
+    {
+      method: "POST",
+      body: JSON.stringify({ project_id: Number(projectId) }),
+    },
   );
 }

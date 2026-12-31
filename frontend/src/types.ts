@@ -38,8 +38,9 @@ export interface PendingAction {
   title: string;
   description: string;
   targetTaskId?: string;
-  status: "pending" | "executed" | "rejected";
+  status: "pending" | "executed" | "rejected" | "expired" | "failed";
   secondsLeft: number;
+  error?: string;
 }
 
 export interface Message {
